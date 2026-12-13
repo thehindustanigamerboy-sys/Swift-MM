@@ -1,0 +1,337 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private authenticated user account containing PII email and role.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "username": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-zA-Z0-9_]{3,24}$" },
+        "usernameLower": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]{3,24}$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "avatarUrl": { "type": "string", "maxLength": 500000 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "usernameLower", "email", "role", "createdAt", "updatedAt"]
+    },
+    "UserDirectoryEntry": {
+      "title": "UserDirectoryEntry",
+      "description": "Public non-PII @username directory entry for trader search and counterparty resolution.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "username": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-zA-Z0-9_]{3,24}$" },
+        "usernameLower": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]{3,24}$" },
+        "avatarUrl": { "type": "string", "maxLength": 500000 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "usernameLower", "role", "createdAt", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Admin role grant marker keyed by user UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "Wallet": {
+      "title": "Wallet",
+      "description": "Per-user wallet balances across all supported coins.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "balances": { "type": "object" },
+        "lastTxKind": { "type": "string", "enum": ["init", "admin_set", "pending_claim", "wallet_deposit", "payout_debit", "payout_refund", "deal_wallet_fund", "deal_release", "deal_refund"] },
+        "lastTxRef": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "balances", "lastTxKind", "lastTxRef", "updatedAt"]
+    },
+    "PendingCredit": {
+      "title": "PendingCredit",
+      "description": "Admin pre-assigned wallet credit for a username not yet registered, auto-claimed on signup.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "usernameLower": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_]{3,24}$" },
+        "coin": { "type": "string", "enum": ["USDT_BEP20", "USDT_POLYGON", "SOL", "BTC", "ETH", "LTC"] },
+        "amount": { "type": "number" },
+        "note": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending", "claimed"] },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "claimedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "usernameLower", "coin", "amount", "note", "status", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Immutable wallet movement ledger entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "coin": { "type": "string", "enum": ["USDT_BEP20", "USDT_POLYGON", "SOL", "BTC", "ETH", "LTC"] },
+        "type": { "type": "string", "enum": ["deposit", "deal_wallet_fund", "deal_release", "deal_refund", "payout_debit", "payout_refund", "admin_adjustment"] },
+        "amount": { "type": "number" },
+        "txHash": { "type": "string", "maxLength": 160 },
+        "referenceCode": { "type": "string", "maxLength": 128 },
+        "note": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "coin", "type", "amount", "note", "createdAt"]
+    },
+    "Deal": {
+      "title": "Deal",
+      "description": "Escrow trade room and state machine.",
+      "type": "object",
+      "properties": {
+        "dealCode": { "type": "string", "minLength": 6, "maxLength": 24, "pattern": "^SWF-[A-Z0-9]{4,16}$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "terms": { "type": "string", "minLength": 0, "maxLength": 2000 },
+        "dealCategory": { "type": "string", "enum": ["Roblox Limiteds", "CSGO Skins", "Ingame Items", "Currency Exchange", "Robux", "Other"] },
+        "coin": { "type": "string", "enum": ["USDT_BEP20", "USDT_POLYGON", "SOL", "BTC", "ETH", "LTC"] },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["awaiting_counterparty", "awaiting_deposit", "funded", "disputed", "released", "refunded", "cancelled"] },
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "creatorUsername": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "buyerUid": { "type": "string", "maxLength": 128 },
+        "buyerUsername": { "type": "string", "maxLength": 24 },
+        "sellerUid": { "type": "string", "maxLength": 128 },
+        "sellerUsername": { "type": "string", "maxLength": 24 },
+        "participantUids": { "type": "array" },
+        "buyerConfirmed": { "type": "boolean" },
+        "sellerConfirmed": { "type": "boolean" },
+        "detailsBuyerConfirmed": { "type": "boolean" },
+        "detailsSellerConfirmed": { "type": "boolean" },
+        "feePayer": { "type": "string", "enum": ["sender", "receiver", "split"] },
+        "feeBuyerPick": { "type": "string", "enum": ["sender", "receiver", "split"] },
+        "feeSellerPick": { "type": "string", "enum": ["sender", "receiver", "split"] },
+        "feeBuyerConfirmed": { "type": "boolean" },
+        "feeSellerConfirmed": { "type": "boolean" },
+        "fundingSource": { "type": "string", "enum": ["none", "wallet", "onchain", "admin"] },
+        "depositAddress": { "type": "string", "minLength": 8, "maxLength": 160 },
+        "txHash": { "type": "string", "maxLength": 160 },
+        "confirmedAmount": { "type": "number" },
+        "confirmations": { "type": "number" },
+        "disputeReason": { "type": "string", "maxLength": 1000 },
+        "disputedByUsername": { "type": "string", "maxLength": 24 },
+        "resolutionNote": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "fundedAt": { "type": "string", "format": "date-time" },
+        "completedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dealCode", "title", "terms", "coin", "amount", "status", "creatorUid", "creatorUsername", "participantUids", "buyerConfirmed", "sellerConfirmed", "fundingSource", "depositAddress", "confirmations", "createdAt", "updatedAt"]
+    },
+    "DealMessage": {
+      "title": "DealMessage",
+      "description": "Message inside a deal room.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "dealCode": { "type": "string", "minLength": 6, "maxLength": 24 },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderUsername": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "senderRole": { "type": "string", "enum": ["user", "admin"] },
+        "senderAvatar": { "type": "string", "maxLength": 500000 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "isSystem": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "dealCode", "senderUid", "senderUsername", "senderRole", "body", "isSystem", "createdAt"]
+    },
+    "DmThread": {
+      "title": "DmThread",
+      "description": "Discord-style direct message request & conversation thread between two users.",
+      "type": "object",
+      "properties": {
+        "threadId": { "type": "string", "minLength": 3, "maxLength": 128 },
+        "participantUids": { "type": "array" },
+        "participantUsernames": { "type": "object" },
+        "requesterUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "recipientUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "lastMessageBody": { "type": "string", "maxLength": 500 },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["threadId", "participantUids", "participantUsernames", "requesterUid", "recipientUid", "status", "lastMessageBody", "lastMessageAt", "createdAt", "updatedAt"]
+    },
+    "DirectMessage": {
+      "title": "DirectMessage",
+      "description": "Message in a direct message thread.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "threadId": { "type": "string", "minLength": 3, "maxLength": 128 },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderUsername": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "recipientUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "recipientUsername": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "threadId", "senderUid", "senderUsername", "recipientUid", "recipientUsername", "body", "createdAt"]
+    },
+    "Ticket": {
+      "title": "Ticket",
+      "description": "Support ticket submitted by a user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ticketCode": { "type": "string", "minLength": 6, "maxLength": 24 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerUsername": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["escrow_support", "deposit_verification", "dispute_escalation", "payout_issue"] },
+        "priority": { "type": "string", "enum": ["normal", "urgent"] },
+        "dealCode": { "type": "string", "maxLength": 24 },
+        "status": { "type": "string", "enum": ["open", "in_progress", "resolved", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ticketCode", "ownerUid", "ownerUsername", "subject", "category", "priority", "status", "createdAt", "updatedAt"]
+    },
+    "TicketMessage": {
+      "title": "TicketMessage",
+      "description": "Reply inside a support ticket.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ticketId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderUsername": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "senderRole": { "type": "string", "enum": ["user", "admin"] },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ticketId", "senderUid", "senderUsername", "senderRole", "body", "createdAt"]
+    },
+    "PayoutRequest": {
+      "title": "PayoutRequest",
+      "description": "Withdrawal request processed by Admin without TXID requirement.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "requestCode": { "type": "string", "minLength": 6, "maxLength": 24 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "username": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "coin": { "type": "string", "enum": ["USDT_BEP20", "USDT_POLYGON", "SOL", "BTC", "ETH", "LTC"] },
+        "amount": { "type": "number" },
+        "destinationAddress": { "type": "string", "minLength": 16, "maxLength": 160 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "processedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "requestCode", "userId", "username", "coin", "amount", "destinationAddress", "status", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Real-time user notification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "type": { "type": "string", "enum": ["deal_invite", "deal_joined", "deal_funded", "deal_disputed", "deal_released", "deal_closed", "dm_request", "payout_update"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "dealId": { "type": "string", "maxLength": 24 },
+        "dealCode": { "type": "string", "maxLength": 24 },
+        "actorUsername": { "type": "string", "maxLength": 24 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "type", "title", "body", "isRead", "createdAt"]
+    },
+    "VerifiedTransaction": {
+      "title": "VerifiedTransaction",
+      "description": "Replay-protected blockchain deposit hash record.",
+      "type": "object",
+      "properties": {
+        "txHash": { "type": "string", "minLength": 10, "maxLength": 128 },
+        "coin": { "type": "string", "enum": ["USDT_BEP20", "USDT_POLYGON", "SOL", "BTC", "ETH", "LTC"] },
+        "amount": { "type": "number" },
+        "recipient": { "type": "string", "minLength": 8, "maxLength": 160 },
+        "purpose": { "type": "string", "enum": ["deal_deposit", "wallet_deposit"] },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "verifiedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "verifiedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["txHash", "coin", "amount", "recipient", "purpose", "referenceId", "verifiedByUid", "verifiedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account documents (email PII isolated)."
+    },
+    "/userDirectory/{usernameLower}": {
+      "schema": { "$ref": "#/entities/UserDirectoryEntry" },
+      "description": "Public username lookup directory with no PII."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Admin role allowlist markers."
+    },
+    "/wallets/{uid}": {
+      "schema": { "$ref": "#/entities/Wallet" },
+      "description": "Per-user coin balances."
+    },
+    "/pendingCredits/{creditId}": {
+      "schema": { "$ref": "#/entities/PendingCredit" },
+      "description": "Admin pre-assigned credits for usernames prior to signup."
+    },
+    "/walletTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/WalletTransaction" },
+      "description": "Immutable wallet movement ledger."
+    },
+    "/deals/{dealCode}": {
+      "schema": { "$ref": "#/entities/Deal" },
+      "description": "Escrow deals keyed by deal code."
+    },
+    "/deals/{dealCode}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/DealMessage" },
+      "description": "Messages in a specific deal room."
+    },
+    "/dmThreads/{threadId}": {
+      "schema": { "$ref": "#/entities/DmThread" },
+      "description": "Discord-style direct message request & conversation metadata."
+    },
+    "/dmThreads/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/DirectMessage" },
+      "description": "Direct messages inside an accepted thread."
+    },
+    "/tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/Ticket" },
+      "description": "Support tickets."
+    },
+    "/tickets/{ticketId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/TicketMessage" },
+      "description": "Support ticket replies."
+    },
+    "/payoutRequests/{payoutId}": {
+      "schema": { "$ref": "#/entities/PayoutRequest" },
+      "description": "User payout requests processed by Admin without TXID."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User notifications."
+    },
+    "/verifiedTransactions/{txHash}": {
+      "schema": { "$ref": "#/entities/VerifiedTransaction" },
+      "description": "Replay-protected claimed blockchain TXIDs."
+    }
+  }
+}

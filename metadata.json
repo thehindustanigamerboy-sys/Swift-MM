@@ -1,0 +1,6 @@
+{
+  "name": "Swift MM",
+  "description": "Automated cryptocurrency middleman and on-chain verified escrow platform for secure peer-to-peer digital asset trades.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
