@@ -15,7 +15,7 @@ import {
 import { COIN_LIST, type CoinId } from '../shared/coins';
 import type { PublicUser } from '../shared/types';
 import { CoinLogo } from './CoinLogo';
-import { DiscordInviteButton, SwiftLogoMark } from './SwiftBrand';
+import { SwiftLogoMark } from './SwiftBrand';
 
 interface LandingPageProps {
   user: PublicUser | null;
@@ -161,7 +161,6 @@ function SwiftDashboardMockup({ idPrefix = 'hero' }: { idPrefix?: string }) {
           </div>
         </div>
         <div className="flex items-center gap-3 text-xs text-[#9EA8A0]">
-          <DiscordInviteButton className="!p-0 text-[#8C968E]" />
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#121212] border border-[#242424]">
             <span className="w-4 h-4 rounded-full bg-[#2B2B2B] inline-block" />
             <span className="text-[11px] text-white font-medium">John Doe</span>
@@ -422,7 +421,6 @@ export function LandingPage({
                 </button>
               </>
             )}
-            <DiscordInviteButton />
           </div>
         </div>
       </header>
@@ -921,10 +919,6 @@ export function LandingPage({
             >
               Privacy Policy
             </button>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <DiscordInviteButton />
           </div>
         </div>
       </footer>

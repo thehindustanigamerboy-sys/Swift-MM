@@ -14,7 +14,7 @@ export function TermsOfServiceContent() {
       </div>
 
       <p className="text-[#C5CEC8]">
-        By using SWIFT, you agree to the following Terms of Service. These terms govern your use of our platform, escrow services, and Discord server.
+        By using SWIFT, you agree to the following Terms of Service. These terms govern your use of our platform and escrow services.
       </p>
 
       {/* Section 1 */}
@@ -269,7 +269,7 @@ export function TermsOfServiceContent() {
           Contact
         </h2>
         <p className="text-xs sm:text-[13px] text-[#A5AEA7]">
-          For questions regarding these Terms, please contact support through the website support system, our Discord server, or email us.
+          For questions regarding these Terms, please contact support through the website support system or email us.
         </p>
       </div>
     </div>
@@ -450,7 +450,7 @@ export function PrivacyPolicyContent() {
           Contact
         </h2>
         <p className="text-xs sm:text-[13px] text-[#A5AEA7]">
-          For questions about this Privacy Policy, please contact support through SWIFT support or Discord.
+          For questions about this Privacy Policy, please contact support through SWIFT support.
         </p>
       </div>
     </div>

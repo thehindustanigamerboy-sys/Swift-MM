@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowLeft, FileText, Shield } from 'lucide-react';
-import { DiscordInviteButton, SwiftLogoMark } from './SwiftBrand';
+import { SwiftLogoMark } from './SwiftBrand';
 import { PrivacyPolicyContent, TermsOfServiceContent } from './LegalContent';
 
 interface LegalPageProps {
@@ -34,7 +34,6 @@ export function LegalPage({ initialDoc = 'terms', onBackHome }: LegalPageProps) 
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Home</span>
             </button>
-            <DiscordInviteButton />
           </div>
         </div>
       </header>

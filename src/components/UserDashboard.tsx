@@ -81,7 +81,7 @@ import {
   ProfileSettingsModal,
   type NotificationPrefs,
 } from './ProfileSettingsModal';
-import { DiscordInviteButton, SwiftLogoMark } from './SwiftBrand';
+import { SwiftLogoMark } from './SwiftBrand';
 import { UserAvatar } from './UserAvatar';
 import { PrivacyPolicyContent, TermsOfServiceContent } from './LegalContent';
 
@@ -995,7 +995,7 @@ export function UserDashboard({
             </nav>
           </div>
 
-          {/* Right controls: Admin (if applicable), Discord ONLY (no Telegram), Bell, Sound, User Profile */}
+          {/* Right controls: Admin (if applicable), Bell, Sound, User Profile */}
           <div className="flex items-center gap-2.5 shrink-0">
             {onGoAdmin && (
               <button
@@ -1006,8 +1006,6 @@ export function UserDashboard({
                 Admin Console
               </button>
             )}
-
-            <DiscordInviteButton variant="outline" />
 
             {/* Notification Bell + Dropdown */}
             <div ref={notifContainerRef} className="relative">

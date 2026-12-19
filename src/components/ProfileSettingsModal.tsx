@@ -8,7 +8,6 @@ import { Bell, Link2, LogOut, Shield, User, X } from 'lucide-react';
 import { auth } from '../lib/firebase';
 import { isReservedShortUsername, updateUserProfile } from '../lib/store';
 import type { Deal, PublicUser } from '../shared/types';
-import { DiscordIcon, DISCORD_INVITE_URL } from './SwiftBrand';
 import { UserAvatar } from './UserAvatar';
 
 export interface NotificationPrefs {
@@ -668,30 +667,6 @@ export function ProfileSettingsModal({
                   <div className="rounded-lg border border-[#1E1E1E] bg-[#080808] p-3.5 space-y-1">
                     <div className="text-[11px] text-[#7E8980]">Primary Email</div>
                     <div className="text-xs font-medium text-white">{user.email}</div>
-                  </div>
-
-                  <div className="rounded-lg border border-[#1E1E1E] bg-[#080808] p-3.5 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <span className="w-8 h-8 rounded-lg bg-[#5865F2]/20 text-[#7289DA] flex items-center justify-center shrink-0">
-                        <DiscordIcon size={16} />
-                      </span>
-                      <div>
-                        <div className="text-xs font-semibold text-white">
-                          SWIFT Community Discord
-                        </div>
-                        <div className="text-[11px] text-[#8C968E]">
-                          discord.com/invite/swiftmm
-                        </div>
-                      </div>
-                    </div>
-                    <a
-                      href={DISCORD_INVITE_URL}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="px-3 py-1.5 rounded-md bg-[#141414] border border-[#242424] text-[11px] font-semibold text-[#7CEB7E] hover:border-[#7CEB7E]/60"
-                    >
-                      Open
-                    </a>
                   </div>
                 </div>
               )}
