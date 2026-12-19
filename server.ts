@@ -4,7 +4,6 @@ import http from 'http';
 import path from 'path';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth as getAdminAuth } from 'firebase-admin/auth';
-import { createServer as createViteServer } from 'vite';
 import {
   fetchRecentIncomingTransactions,
   verifyBlockchainDeposit,
@@ -20,7 +19,7 @@ import { SWIFTMM_FIREBASE_CONFIG } from './src/shared/firebaseConfig.ts';
 
 dotenv.config();
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const app = express();
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '1mb' }));
@@ -153,6 +152,7 @@ async function start() {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   } else {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',

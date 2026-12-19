@@ -11,10 +11,10 @@ import {
   Copy,
   ExternalLink,
   MessageSquare,
+  RefreshCw,
   Search,
   Send,
   ShieldCheck,
-  Wallet,
   XCircle,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
@@ -28,8 +28,8 @@ import {
   confirmDealFeePayer,
   confirmDealRole,
   emptyBalances,
-  fundDealFromWallet,
   inviteDealCounterparty,
+  isTxHashAlreadyClaimed,
   raiseDealDispute,
   releaseDealFunds,
   resolveUsernameToDirectory,
@@ -38,6 +38,7 @@ import {
   sendDealMessage,
   subscribeDealRoom,
   subscribeWalletData,
+  submitReceiverPayoutAddress,
   updateDealDetails,
   verifyDealOnChainDeposit,
 } from '../lib/store';
@@ -45,6 +46,7 @@ import {
   calculateDealFeeBreakdown,
   COIN_QR_IMAGES,
   DEAL_DETAIL_CATEGORIES,
+  formatDealAmountDisplay,
   SUPPORTED_COINS,
 } from '../shared/coins';
 import type {
@@ -66,7 +68,6 @@ interface DealRoomProps {
   confirmTwoStep?: boolean;
   adminView?: boolean;
   onBack: () => void;
-  onGoWallet?: () => void;
   onDealUpdated?: () => void;
 }
 
@@ -79,7 +80,6 @@ export function DealRoom({
   confirmTwoStep = false,
   adminView = false,
   onBack,
-  onGoWallet,
   onDealUpdated,
 }: DealRoomProps) {
   const [deal, setDeal] = useState<Deal | null>(null);
@@ -95,14 +95,12 @@ export function DealRoom({
   const [sendingMsg, setSendingMsg] = useState(false);
   const [wizardChatOpen, setWizardChatOpen] = useState(false);
 
-  const [fundingMode, setFundingMode] = useState<'wallet' | 'onchain'>('wallet');
-  const [fundingWallet, setFundingWallet] = useState(false);
-  const [txHashInput, setTxHashInput] = useState('');
-  const [verifyingTx, setVerifyingTx] = useState(false);
   const [scanningTxs, setScanningTxs] = useState(false);
   const [scannedTxs, setScannedTxs] = useState<
     Array<{ txHash: string; confirmed: boolean; amount: number | null }>
   >([]);
+  const [payoutAddrInput, setPayoutAddrInput] = useState('');
+  const [submittingAddress, setSubmittingAddress] = useState(false);
 
   const [roleUpdating, setRoleUpdating] = useState(false);
   const [wizardStage, setWizardStage] = useState<WizardStage | null>(null);
@@ -113,6 +111,7 @@ export function DealRoom({
   const [detailsSaving, setDetailsSaving] = useState(false);
   const [detailsConfirming, setDetailsConfirming] = useState(false);
   const detailsDirtyRef = useRef(false);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Fee payer local loading state
   const [feeUpdating, setFeeUpdating] = useState(false);
@@ -212,7 +211,11 @@ export function DealRoom({
   // Debounced auto-save for creator's Deal Description
   useEffect(() => {
     if (!deal || currentUser.id !== deal.creatorId || !detailsDirtyRef.current) return;
-    const timer = setTimeout(async () => {
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = setTimeout(async () => {
+      saveTimerRef.current = null;
       setDetailsSaving(true);
       try {
         await updateDealDetails(deal, currentUser, localCategory, localDescription);
@@ -223,7 +226,12 @@ export function DealRoom({
         setDetailsSaving(false);
       }
     }, 500);
-    return () => clearTimeout(timer);
+    return () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+    };
   }, [localCategory, localDescription, deal, currentUser]);
 
   // Generate QR code for deposit address
@@ -340,58 +348,83 @@ export function DealRoom({
     }
   };
 
-  const handleFundFromWallet = async () => {
-    if (!deal || fundingWallet) return;
-    const needed = calculateDealFeeBreakdown(deal.amount, deal.feePayer).senderFundsRequired;
-    setFundingWallet(true);
-    setError(null);
-    setActionMsg(null);
-    try {
-      await fundDealFromWallet(deal, currentUser);
-      setActionMsg(
-        `Locked ${needed} ${SUPPORTED_COINS[deal.coin].symbol} directly from your escrow wallet.`
-      );
-      onDealUpdated?.();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Could not fund deal from wallet.'
-      );
-    } finally {
-      setFundingWallet(false);
-    }
-  };
 
-  const handleVerifyDeposit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!txHashInput.trim() || verifyingTx || !deal) return;
-    setVerifyingTx(true);
-    setError(null);
-    setActionMsg(null);
-    try {
-      await verifyDealOnChainDeposit(deal, txHashInput.trim(), currentUser);
-      setTxHashInput('');
-      setActionMsg('On-chain deposit confirmed and locked in SWIFT escrow.');
-      onDealUpdated?.();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Deposit verification failed.'
-      );
-    } finally {
-      setVerifyingTx(false);
-    }
-  };
 
-  const handleScanIncoming = async () => {
-    if (!deal) return;
+  const handleAutoCheckBlockchain = async () => {
+    if (!deal || scanningTxs) return;
+    if (!rolesConfirmed && !isAdmin) {
+      setError('Both parties must confirm their roles before checking for a deposit.');
+      return;
+    }
     setScanningTxs(true);
     setError(null);
+    setActionMsg(null);
     try {
       const res = await apiRequest<{
         transactions: Array<{ txHash: string; confirmed: boolean; amount: number | null }>;
       }>(`/api/blockchain/scan-incoming?coin=${encodeURIComponent(deal.coin)}`);
-      setScannedTxs(res.transactions);
+      const recentTxs = Array.isArray(res.transactions) ? res.transactions : [];
+      const required = calculateDealFeeBreakdown(deal.amount, deal.feePayer).senderFundsRequired;
+
+      const checked = await Promise.all(
+        recentTxs.map(async (tx) => ({
+          ...tx,
+          claimed: await isTxHashAlreadyClaimed(tx.txHash),
+        }))
+      );
+      const unclaimedTxs = checked
+        .filter((tx) => !tx.claimed)
+        .map(({ claimed: _claimed, ...rest }) => rest);
+
+      setScannedTxs(unclaimedTxs);
+
+      if (unclaimedTxs.length === 0) {
+        setError(
+          `No new incoming ${coinInfo.symbol} deposit found yet on ${coinInfo.network}. Wait a moment after sending and click Check again.`
+        );
+        return;
+      }
+
+      const matchingConfirmed = unclaimedTxs.find(
+        (tx) => tx.confirmed && (tx.amount === null || tx.amount + 1e-8 >= required)
+      );
+
+      if (matchingConfirmed) {
+        await verifyDealOnChainDeposit(deal, matchingConfirmed.txHash, currentUser);
+        setActionMsg(
+          `On-chain deposit verified (${matchingConfirmed.txHash}) and locked in SWIFT escrow.`
+        );
+        onDealUpdated?.();
+        return;
+      }
+
+      const pendingMatch = unclaimedTxs.find(
+        (tx) => !tx.confirmed && (tx.amount === null || tx.amount + 1e-8 >= required)
+      );
+      if (pendingMatch) {
+        setError(
+          `Detected incoming ${coinInfo.symbol} transaction (${pendingMatch.txHash.slice(0, 12)}...), waiting for confirmations. Click Check again shortly.`
+        );
+        return;
+      }
+
+      const underpaid = unclaimedTxs.find(
+        (tx) => tx.amount !== null && tx.amount + 1e-8 < required
+      );
+      if (underpaid) {
+        setError(
+          `Found incoming ${underpaid.amount} ${coinInfo.symbol} (${underpaid.txHash.slice(0, 12)}...), which is less than the required ${formatDealAmountDisplay(required, deal.coin)}.`
+        );
+        return;
+      }
+
+      setError(
+        `No confirmed incoming ${coinInfo.symbol} deposit matching ${formatDealAmountDisplay(required, deal.coin)} found yet.`
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to scan blockchain.');
+      setError(
+        err instanceof Error ? err.message : 'Failed to check blockchain for deposit.'
+      );
     } finally {
       setScanningTxs(false);
     }
@@ -429,6 +462,10 @@ export function DealRoom({
 
   const handleSelectCategory = async (category: DealDetailsCategory) => {
     if (!deal || currentUser.id !== deal.creatorId || detailsSaving) return;
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
     setLocalCategory(category);
     detailsDirtyRef.current = false;
     setError(null);
@@ -445,6 +482,14 @@ export function DealRoom({
 
   const handleConfirmDealDetails = async () => {
     if (!deal || detailsConfirming) return;
+    if (!deal.buyerConfirmed || !deal.sellerConfirmed) {
+      setError('Both parties must confirm their roles before confirming deal details.');
+      return;
+    }
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
     setError(null);
     setDetailsConfirming(true);
     try {
@@ -680,14 +725,14 @@ export function DealRoom({
 
   if (loading || !deal) {
     return (
-      <div className="rounded-xl border border-[#191E19] bg-[#0B0D0B] p-8 flex flex-col items-center justify-center min-h-[420px] space-y-3">
-        <div className="text-xs text-[#8C968E]">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0A0A0A] p-8 flex flex-col items-center justify-center min-h-[420px] space-y-3">
+        <div className="text-xs text-[#8C8C8C]">
           {error ? error : loading ? 'Loading deal room...' : 'Deal not found.'}
         </div>
         <button
           type="button"
           onClick={onBack}
-          className="px-4 py-2 rounded-md border border-[#1E251F] bg-[#121512] text-xs text-white cursor-pointer"
+          className="px-4 py-2 rounded-md border border-[#242424] bg-[#121212] text-xs text-white cursor-pointer"
         >
           ← Back
         </button>
@@ -773,12 +818,12 @@ export function DealRoom({
 
   const renderChatBox = (heightClass = 'h-[480px]') => (
     <div
-      className={`rounded-xl border border-[#181D18] bg-[#0B0D0B] flex flex-col ${heightClass}`}
+      className={`rounded-xl border border-[#1E1E1E] bg-[#0A0A0A] flex flex-col ${heightClass}`}
     >
-      <div className="px-5 py-3.5 border-b border-[#181D18] flex items-center justify-between">
+      <div className="px-5 py-3.5 border-b border-[#1A1A1A] flex items-center justify-between">
         <div>
           <h3 className="text-sm font-semibold text-white">Live Deal Room Chat</h3>
-          <p className="text-xs text-[#6E7870]">
+          <p className="text-xs text-[#737373]">
             {deal.buyerUsername ? `@${deal.buyerUsername}` : 'Open'} ·{' '}
             {deal.sellerUsername ? `@${deal.sellerUsername}` : 'Open'}
           </p>
@@ -788,7 +833,7 @@ export function DealRoom({
 
       <div className="flex-1 overflow-y-auto p-5 space-y-3">
         {humanMessages.length === 0 ? (
-          <div className="h-full flex items-center justify-center text-xs text-[#5E6960] text-center px-4">
+          <div className="h-full flex items-center justify-center text-xs text-[#666666] text-center px-4">
             No messages yet. Use this chat to talk and coordinate your trade directly.
           </div>
         ) : (
@@ -808,13 +853,13 @@ export function DealRoom({
                 <div
                   className={`max-w-[78%] rounded-xl px-3.5 py-2.5 border ${
                     msg.senderRole === 'admin'
-                      ? 'bg-[#7CEB7E]/10 border-[#7CEB7E]/35 text-[#F2F7F4]'
+                      ? 'bg-[#141414] border-[#7CEB7E]/35 text-white'
                       : isMine
-                        ? 'bg-[#122416] border-[#244229] text-white'
-                        : 'bg-[#070907] border-[#181D18] text-[#D7E0DB]'
+                        ? 'bg-[#161616] border-[#2A2A2A] text-white'
+                        : 'bg-[#080808] border-[#1F1F1F] text-[#DCDCDC]'
                   }`}
                 >
-                  <div className="flex items-center gap-2 text-[11px] text-[#6E7870] mb-1">
+                  <div className="flex items-center gap-2 text-[11px] text-[#737373] mb-1">
                     <span className="font-semibold text-[#7CEB7E]">
                       @{msg.senderUsername}
                     </span>
@@ -837,14 +882,14 @@ export function DealRoom({
 
       <form
         onSubmit={handleSendMessage}
-        className="p-3.5 border-t border-[#181D18] flex items-center gap-2.5"
+        className="p-3.5 border-t border-[#1A1A1A] flex items-center gap-2.5"
       >
         <input
           type="text"
           value={chatBody}
           onChange={(e) => setChatBody(e.target.value)}
           placeholder={`Message deal room as @${currentUser.username}...`}
-          className="flex-1 rounded-md bg-[#070907] border border-[#1E251F] px-3.5 py-2.5 text-xs text-white placeholder-[#566158] focus:outline-none focus:border-[#7CEB7E]"
+          className="flex-1 rounded-md bg-[#070707] border border-[#242424] px-3.5 py-2.5 text-xs text-white placeholder-[#666666] focus:outline-none focus:border-[#7CEB7E]"
         />
         <button
           type="submit"
@@ -861,10 +906,10 @@ export function DealRoom({
   // STEP 2 SCREEN: Add the other user
   if (deal.status === 'awaiting_counterparty' && !isAdminView) {
     return (
-      <div className="rounded-xl border border-[#191E19] bg-[#0B0D0B] flex flex-col min-h-[540px] justify-between overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#161B16] flex items-center justify-between gap-4">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0A0A0A] flex flex-col min-h-[540px] justify-between overflow-hidden">
+        <div className="px-6 py-4 border-b border-[#1A1A1A] flex items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-xs">
-            <span className="text-[#6E7870]">Deal</span>
+            <span className="text-[#737373]">Deal</span>
             <span className="font-mono font-bold text-white">{deal.dealCode}</span>
             <button
               type="button"
@@ -894,7 +939,7 @@ export function DealRoom({
         <div className="p-6 sm:p-10 flex-1 flex flex-col items-center justify-center max-w-lg mx-auto w-full space-y-6">
           <div className="text-center space-y-1">
             <h2 className="text-lg font-bold text-white">Add the other user</h2>
-            <p className="text-xs text-[#8C968E]">
+            <p className="text-xs text-[#8C8C8C]">
               Search their username to add or share code{' '}
               <span className="font-mono text-[#7CEB7E]">{deal.dealCode}</span>
             </p>
@@ -909,7 +954,7 @@ export function DealRoom({
           <form onSubmit={handleInviteByUsername} className="w-full space-y-2 relative">
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
-                <Search className="w-3.5 h-3.5 text-[#6E7870] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-[#737373] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   required
@@ -919,10 +964,10 @@ export function DealRoom({
                     setError(null);
                   }}
                   placeholder="Search username.."
-                  className={`w-full rounded-md bg-[#0E130F] border pl-9 pr-3 py-2.5 text-xs text-white placeholder-[#6E7870] focus:outline-none ${
+                  className={`w-full rounded-md bg-[#0E0E0E] border pl-9 pr-3 py-2.5 text-xs text-white placeholder-[#737373] focus:outline-none ${
                     inviteLookupStatus === 'not_found' || inviteLookupStatus === 'self'
                       ? 'border-red-500/60 focus:border-red-400'
-                      : 'border-[#3E6B42] focus:border-[#7CEB7E]'
+                      : 'border-[#2E2E2E] focus:border-[#7CEB7E]'
                   }`}
                 />
               </div>
@@ -936,7 +981,7 @@ export function DealRoom({
             </div>
 
             {inviteLookupStatus === 'checking' && (
-              <div className="text-[11px] text-[#8C968E]">Searching user...</div>
+              <div className="text-[11px] text-[#8C8C8C]">Searching user...</div>
             )}
             {inviteLookupStatus === 'not_found' && (
               <div className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300 flex items-center gap-1.5">
@@ -951,7 +996,7 @@ export function DealRoom({
               </div>
             )}
             {inviteLookupStatus === 'found' && resolvedInviteUser && (
-              <div className="rounded-md border border-[#7CEB7E]/35 bg-[#0F1B11] px-3 py-2 text-xs text-[#9BF39A] flex items-center justify-between gap-2">
+              <div className="rounded-md border border-[#7CEB7E]/35 bg-[#121212] px-3 py-2 text-xs text-[#9BF39A] flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2">
                   <UserAvatar
                     username={resolvedInviteUser.username}
@@ -970,7 +1015,7 @@ export function DealRoom({
             )}
 
             {inviteUsernameInput.trim() && inviteSuggestions.length > 0 && (
-              <div className="w-full rounded-md border border-[#1E2820] bg-[#0D110E] divide-y divide-[#161C17] max-h-36 overflow-y-auto">
+              <div className="w-full rounded-md border border-[#242424] bg-[#0E0E0E] divide-y divide-[#1A1A1A] max-h-36 overflow-y-auto">
                 {inviteSuggestions.slice(0, 5).map((u) => (
                   <button
                     key={u.id}
@@ -981,7 +1026,7 @@ export function DealRoom({
                       setInviteLookupStatus('found');
                       setError(null);
                     }}
-                    className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-[#131D15] cursor-pointer text-xs"
+                    className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-[#171717] cursor-pointer text-xs"
                   >
                     <span className="flex items-center gap-2 text-white">
                       <UserAvatar
@@ -999,16 +1044,16 @@ export function DealRoom({
           </form>
         </div>
 
-        <div className="px-6 py-3.5 border-t border-[#161B16] flex items-center justify-between gap-4">
+        <div className="px-6 py-3.5 border-t border-[#1A1A1A] flex items-center justify-between gap-4">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-[#1E251F] bg-[#141714] text-xs font-medium text-white hover:border-[#344036] cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-[#242424] bg-[#141414] text-xs font-medium text-white hover:border-[#3A3A3A] cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Back
           </button>
-          <div className="text-[11px] text-[#6E7870] hidden sm:flex items-center gap-1.5">
+          <div className="text-[11px] text-[#737373] hidden sm:flex items-center gap-1.5">
             <AlertCircle className="w-3.5 h-3.5" />
             <span>Share {deal.dealCode} or add a @username above to proceed.</span>
           </div>
@@ -1026,14 +1071,14 @@ export function DealRoom({
 
   // PRE-INVOICE WIZARD STAGES (Role Assignment -> Deal details -> Select Fee Payer)
   const effectiveStage: WizardStage =
-    wizardStage ??
-    (!rolesConfirmed
+    !rolesConfirmed
       ? 'roles'
-      : !detailsConfirmed
-        ? 'details'
-        : !feeConfirmed
-          ? 'fee'
-          : 'invoice');
+      : (wizardStage ??
+        (!detailsConfirmed
+          ? 'details'
+          : !feeConfirmed
+            ? 'fee'
+            : 'invoice'));
 
   if (
     deal.status === 'awaiting_deposit' &&
@@ -1043,9 +1088,9 @@ export function DealRoom({
     effectiveStage !== 'invoice'
   ) {
     const wizardHeader = (
-      <div className="px-6 py-4 border-b border-[#161B16] flex flex-wrap items-center justify-between gap-3">
+      <div className="px-6 py-4 border-b border-[#1A1A1A] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 text-xs">
-          <span className="text-[#6E7870]">Deal</span>
+          <span className="text-[#737373]">Deal</span>
           <span className="font-mono font-bold text-white">{deal.dealCode}</span>
           <button
             type="button"
@@ -1067,7 +1112,7 @@ export function DealRoom({
             className={`inline-flex items-center gap-1.5 px-3 py-1 rounded border text-[11px] font-medium cursor-pointer transition-colors ${
               wizardChatOpen
                 ? 'border-[#7CEB7E]/60 bg-[#7CEB7E]/15 text-[#7CEB7E]'
-                : 'border-[#1E251F] bg-[#101410] text-[#A5AEA7] hover:text-white'
+                : 'border-[#242424] bg-[#121212] text-[#A3A3A3] hover:text-white'
             }`}
           >
             <MessageSquare className="w-3.5 h-3.5 text-[#7CEB7E]" />
@@ -1094,13 +1139,13 @@ export function DealRoom({
     if (effectiveStage === 'roles') {
       return (
         <div className="space-y-4">
-          <div className="rounded-xl border border-[#191E19] bg-[#0B0D0B] flex flex-col min-h-[540px] justify-between overflow-hidden">
+          <div className="rounded-xl border border-[#1E1E1E] bg-[#0A0A0A] flex flex-col min-h-[540px] justify-between overflow-hidden">
             {wizardHeader}
 
             <div className="p-6 sm:p-8 space-y-6 flex-1 flex flex-col justify-center">
               <div className="space-y-1">
                 <h2 className="text-base font-bold text-white">Role Assignment</h2>
-                <p className="text-xs text-[#8C968E]">
+                <p className="text-xs text-[#8C8C8C]">
                   Each person chooses Sending or Receiving on their side. If either changes their pick, both confirmations reset until you agree again.
                 </p>
               </div>
@@ -1112,11 +1157,11 @@ export function DealRoom({
               )}
 
               <div className="max-w-xl mx-auto w-full grid grid-cols-1 sm:grid-cols-2 gap-6 items-center py-2 relative">
-                <div className="hidden sm:block absolute left-1/2 top-4 bottom-4 w-px bg-[#1B211C]" />
+                <div className="hidden sm:block absolute left-1/2 top-4 bottom-4 w-px bg-[#222222]" />
 
                 {/* Me */}
                 <div className="flex flex-col items-center space-y-4">
-                  <div className="w-28 rounded-xl border border-[#1B221C] bg-[#121512] p-4 flex flex-col items-center gap-2.5">
+                  <div className="w-28 rounded-xl border border-[#242424] bg-[#121212] p-4 flex flex-col items-center gap-2.5">
                     <UserAvatar
                       username={currentUser.username}
                       avatarUrl={currentUser.avatarUrl}
@@ -1164,7 +1209,7 @@ export function DealRoom({
 
                 {/* Counterparty */}
                 <div className="flex flex-col items-center space-y-4">
-                  <div className="w-28 rounded-xl border border-[#1B221C] bg-[#121512] p-4 flex flex-col items-center gap-2.5">
+                  <div className="w-28 rounded-xl border border-[#242424] bg-[#121212] p-4 flex flex-col items-center gap-2.5">
                     <UserAvatar username={otherUsername} avatarUrl={null} size="lg" />
                     <span className="text-xs font-semibold text-white truncate max-w-full">
                       {otherUsername}
@@ -1200,7 +1245,7 @@ export function DealRoom({
               </div>
 
               <div className="flex flex-col items-center gap-2.5 pt-2">
-                <div className="inline-flex items-center gap-1.5 text-xs text-[#8C968E]">
+                <div className="inline-flex items-center gap-1.5 text-xs text-[#8C8C8C]">
                   <CheckCircle2 className="w-3.5 h-3.5 text-[#7CEB7E]" />
                   <span>
                     {myRoleConfirmed
@@ -1230,18 +1275,18 @@ export function DealRoom({
               </div>
             </div>
 
-            <div className="px-6 py-3.5 border-t border-[#161B16] flex flex-wrap items-center justify-between gap-4">
+            <div className="px-6 py-3.5 border-t border-[#1A1A1A] flex flex-wrap items-center justify-between gap-4">
               <button
                 type="button"
                 onClick={onBack}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-[#1E251F] bg-[#141714] text-xs font-medium text-white hover:border-[#344036] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-[#242424] bg-[#141414] text-xs font-medium text-white hover:border-[#3A3A3A] cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 Back
               </button>
 
               <div className="text-center text-[11px] space-y-0.5">
-                <div className="text-[#8C968E] font-medium">
+                <div className="text-[#8C8C8C] font-medium">
                   {rolesConfirmed
                     ? 'Both have confirmed roles'
                     : 'Awaiting both confirmations'}
@@ -1249,17 +1294,17 @@ export function DealRoom({
                 <div className="flex items-center justify-center gap-3 text-white">
                   <span className="inline-flex items-center gap-1">
                     <CheckCircle2
-                      className={`w-3 h-3 ${deal.buyerConfirmed ? 'text-[#7CEB7E]' : 'text-[#5A655D]'}`}
+                      className={`w-3 h-3 ${deal.buyerConfirmed ? 'text-[#7CEB7E]' : 'text-[#525252]'}`}
                     />
                     <span>{deal.buyerId === currentUser.id ? 'Me' : deal.buyerUsername}</span>
-                    <span className="text-[#6E7870]">(Sender)</span>
+                    <span className="text-[#737373]">(Sender)</span>
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <CheckCircle2
-                      className={`w-3 h-3 ${deal.sellerConfirmed ? 'text-[#7CEB7E]' : 'text-[#5A655D]'}`}
+                      className={`w-3 h-3 ${deal.sellerConfirmed ? 'text-[#7CEB7E]' : 'text-[#525252]'}`}
                     />
                     <span>{deal.sellerId === currentUser.id ? 'Me' : deal.sellerUsername}</span>
-                    <span className="text-[#6E7870]">(Receiver)</span>
+                    <span className="text-[#737373]">(Receiver)</span>
                   </span>
                 </div>
               </div>
@@ -1294,13 +1339,13 @@ export function DealRoom({
 
       return (
         <div className="space-y-4">
-          <div className="rounded-xl border border-[#191E19] bg-[#0B0D0B] flex flex-col min-h-[540px] justify-between overflow-hidden">
+          <div className="rounded-xl border border-[#1E1E1E] bg-[#0A0A0A] flex flex-col min-h-[540px] justify-between overflow-hidden">
             {wizardHeader}
 
             <div className="p-6 sm:p-8 space-y-5 flex-1">
               <div className="space-y-1">
                 <h2 className="text-base font-bold text-white">Deal details</h2>
-                <p className="text-xs text-[#8C968E] leading-relaxed">
+                <p className="text-xs text-[#8C8C8C] leading-relaxed">
                   To avoid scams, please write out all deal details such as usernames being dealt with, amounts, types, etc.
                   <br />
                   Only the deal creator can edit this. Read what they enter, communicate through chat, and ensure both sides are clear on the deal&apos;s details.
@@ -1326,7 +1371,7 @@ export function DealRoom({
                       className={`px-3 py-1.5 rounded-md border text-xs font-medium transition-colors ${
                         selected
                           ? 'border-[#7CEB7E] bg-[#7CEB7E]/15 text-[#7CEB7E]'
-                          : 'border-[#222823] bg-[#121612] text-[#A5AEA7] hover:text-white'
+                          : 'border-[#262626] bg-[#121212] text-[#A3A3A3] hover:text-white'
                       } ${isCreator ? 'cursor-pointer' : 'cursor-default opacity-85'}`}
                     >
                       {category}
@@ -1354,7 +1399,7 @@ export function DealRoom({
                     setError(null);
                   }}
                   placeholder="Creator will type deal details here..."
-                  className={`w-full rounded-lg bg-[#0E110E] border border-[#222823] px-4 py-3 text-xs sm:text-sm text-white placeholder-[#5C675E] focus:outline-none focus:border-[#7CEB7E] resize-y ${
+                  className={`w-full rounded-lg bg-[#0E0E0E] border border-[#262626] px-4 py-3 text-xs sm:text-sm text-white placeholder-[#666666] focus:outline-none focus:border-[#7CEB7E] resize-y ${
                     !isCreator ? 'opacity-90 cursor-default' : ''
                   }`}
                 />
@@ -1386,23 +1431,23 @@ export function DealRoom({
               </div>
             </div>
 
-            <div className="px-6 py-3.5 border-t border-[#161B16] flex flex-wrap items-center justify-between gap-4">
+            <div className="px-6 py-3.5 border-t border-[#1A1A1A] flex flex-wrap items-center justify-between gap-4">
               <button
                 type="button"
                 onClick={() => setWizardStage('roles')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-[#1E251F] bg-[#141714] text-xs font-medium text-white hover:border-[#344036] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-[#242424] bg-[#141414] text-xs font-medium text-white hover:border-[#3A3A3A] cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 Back
               </button>
 
               <div className="text-center text-[11px] space-y-0.5">
-                <div className="text-[#8C968E] font-medium">{detailsStatusText}</div>
+                <div className="text-[#8C8C8C] font-medium">{detailsStatusText}</div>
                 <div className="flex items-center justify-center gap-3 text-white">
                   <span className="inline-flex items-center gap-1">
                     <CheckCircle2
                       className={`w-3 h-3 ${
-                        otherDetailsConfirmed ? 'text-[#7CEB7E]' : 'text-[#5A655D]'
+                        otherDetailsConfirmed ? 'text-[#7CEB7E]' : 'text-[#525252]'
                       }`}
                     />
                     <span>{otherUsername}</span>
@@ -1410,7 +1455,7 @@ export function DealRoom({
                   <span className="inline-flex items-center gap-1">
                     <CheckCircle2
                       className={`w-3 h-3 ${
-                        myDetailsConfirmed ? 'text-[#7CEB7E]' : 'text-[#5A655D]'
+                        myDetailsConfirmed ? 'text-[#7CEB7E]' : 'text-[#525252]'
                       }`}
                     />
                     <span>Me</span>
@@ -1447,17 +1492,17 @@ export function DealRoom({
       {
         id: 'sender',
         title: deal.buyerId === currentUser.id ? 'Me' : deal.buyerUsername || 'Sender',
-        subtitle: `Sender pays the 0.5% fee (${feeBreakdown.totalFee} ${coinInfo.symbol})`,
+        subtitle: `Sender pays the 0.5% fee (${formatDealAmountDisplay(feeBreakdown.totalFee, deal.coin)})`,
       },
       {
         id: 'receiver',
         title: deal.sellerId === currentUser.id ? 'Me' : deal.sellerUsername || 'Receiver',
-        subtitle: `Receiver pays the 0.5% fee (${feeBreakdown.totalFee} ${coinInfo.symbol})`,
+        subtitle: `Receiver pays the 0.5% fee (${formatDealAmountDisplay(feeBreakdown.totalFee, deal.coin)})`,
       },
       {
         id: 'split',
         title: 'Split the fee between both parties',
-        subtitle: `0.25% each (${Number((feeBreakdown.totalFee / 2).toFixed(8))} ${coinInfo.symbol} per side)`,
+        subtitle: `0.25% each (${formatDealAmountDisplay(Number((feeBreakdown.totalFee / 2).toFixed(8)), deal.coin)} per side)`,
       },
     ];
 
@@ -1470,13 +1515,13 @@ export function DealRoom({
 
     return (
       <div className="space-y-4">
-        <div className="rounded-xl border border-[#191E19] bg-[#0B0D0B] flex flex-col min-h-[540px] justify-between overflow-hidden">
+        <div className="rounded-xl border border-[#1E1E1E] bg-[#0A0A0A] flex flex-col min-h-[540px] justify-between overflow-hidden">
           {wizardHeader}
 
           <div className="p-6 sm:p-8 space-y-6 flex-1 flex flex-col justify-center">
             <div className="space-y-1">
               <h2 className="text-base font-bold text-white">Select Fee Payer</h2>
-              <p className="text-xs text-[#8C968E]">
+              <p className="text-xs text-[#8C8C8C]">
                 Both parties choose who pays the platform fee. You move forward once both pick the same option and confirm.
               </p>
             </div>
@@ -1488,24 +1533,24 @@ export function DealRoom({
             )}
 
             {/* Centered Options Card */}
-            <div className="max-w-md w-full mx-auto rounded-xl border border-[#1E251F] bg-[#101310] p-4 space-y-3">
+            <div className="max-w-md w-full mx-auto rounded-xl border border-[#222222] bg-[#101010] p-4 space-y-3">
               <div className="flex items-center justify-between gap-2 pb-1">
                 <span className="text-sm font-bold text-white">Options</span>
-                <span className="text-xs font-medium text-[#8C968E]">
+                <span className="text-xs font-medium text-[#8C8C8C]">
                   Current Fee:{' '}
                   <span className="font-mono font-semibold text-[#7CEB7E]">
-                    0.5% ({feeBreakdown.totalFee} {coinInfo.symbol})
+                    0.5% ({formatDealAmountDisplay(feeBreakdown.totalFee, deal.coin)})
                   </span>
                 </span>
               </div>
 
-              <div className="grid grid-cols-[1fr_44px_64px] items-center text-[11px] text-[#8C968E] px-1">
+              <div className="grid grid-cols-[1fr_44px_64px] items-center text-[11px] text-[#8C8C8C] px-1">
                 <span />
                 <span className="text-center font-medium">Me</span>
                 <span className="text-center font-medium truncate">{otherUsername}</span>
               </div>
 
-              <div className="divide-y divide-[#1A201B]">
+              <div className="divide-y divide-[#1E1E1E]">
                 {feeOptions.map((opt) => {
                   const mineSelected = myFeePick === opt.id;
                   const otherSelected = otherFeePick === opt.id;
@@ -1515,18 +1560,18 @@ export function DealRoom({
                       type="button"
                       disabled={feeUpdating}
                       onClick={() => handleSelectFeeOption(opt.id)}
-                      className="w-full py-3 px-1 grid grid-cols-[1fr_44px_64px] items-center text-left hover:bg-[#141A15] rounded transition-colors cursor-pointer"
+                      className="w-full py-3 px-1 grid grid-cols-[1fr_44px_64px] items-center text-left hover:bg-[#171717] rounded transition-colors cursor-pointer"
                     >
                       <div className="pr-3">
                         <div className="text-xs font-semibold text-white">{opt.title}</div>
-                        <div className="text-[11px] text-[#8C968E]">{opt.subtitle}</div>
+                        <div className="text-[11px] text-[#8C8C8C]">{opt.subtitle}</div>
                       </div>
                       <div className="flex justify-center">
                         <span
                           className={`w-4 h-4 rounded-full border transition-colors flex items-center justify-center ${
                             mineSelected
                               ? 'border-[#7CEB7E] bg-[#7CEB7E]'
-                              : 'border-[#39423B] bg-[#222723]'
+                              : 'border-[#3A3A3A] bg-[#242424]'
                           }`}
                         >
                           {mineSelected && <span className="w-1.5 h-1.5 rounded-full bg-[#051208]" />}
@@ -1537,7 +1582,7 @@ export function DealRoom({
                           className={`w-4 h-4 rounded-full border transition-colors flex items-center justify-center ${
                             otherSelected
                               ? 'border-[#7CEB7E] bg-[#7CEB7E]/80'
-                              : 'border-[#2D352E] bg-[#1B1F1B]'
+                              : 'border-[#303030] bg-[#1C1C1C]'
                           }`}
                         >
                           {otherSelected && <span className="w-1.5 h-1.5 rounded-full bg-[#051208]" />}
@@ -1551,10 +1596,10 @@ export function DealRoom({
 
             {/* Confirm action */}
             <div className="flex flex-col items-center gap-2.5">
-              <div className="inline-flex items-center gap-1.5 text-xs text-[#8C968E]">
+              <div className="inline-flex items-center gap-1.5 text-xs text-[#8C8C8C]">
                 <CheckCircle2
                   className={`w-3.5 h-3.5 ${
-                    feeSelectionsMatch ? 'text-[#7CEB7E]' : 'text-[#5A655D]'
+                    feeSelectionsMatch ? 'text-[#7CEB7E]' : 'text-[#525252]'
                   }`}
                 />
                 <span>
@@ -1587,38 +1632,38 @@ export function DealRoom({
             </div>
           </div>
 
-          <div className="px-6 py-3.5 border-t border-[#161B16] flex flex-wrap items-center justify-between gap-4">
+          <div className="px-6 py-3.5 border-t border-[#1A1A1A] flex flex-wrap items-center justify-between gap-4">
             <button
               type="button"
               onClick={() => setWizardStage('details')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-[#1E251F] bg-[#141714] text-xs font-medium text-white hover:border-[#344036] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-[#242424] bg-[#141414] text-xs font-medium text-white hover:border-[#3A3A3A] cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Back
             </button>
 
             <div className="text-center text-[11px] space-y-0.5">
-              <div className="text-[#8C968E] font-medium">{feeStatusText}</div>
+              <div className="text-[#8C8C8C] font-medium">{feeStatusText}</div>
               <div className="flex items-center justify-center gap-3 text-white">
                 <span className="inline-flex items-center gap-1">
                   <CheckCircle2
                     className={`w-3 h-3 ${
-                      otherFeeConfirmed ? 'text-[#7CEB7E]' : 'text-[#5A655D]'
+                      otherFeeConfirmed ? 'text-[#7CEB7E]' : 'text-[#525252]'
                     }`}
                   />
                   <span>{otherUsername}</span>
-                  <span className="text-[#6E7870]">
+                  <span className="text-[#737373]">
                     ({isBuyer ? 'Receiver' : 'Sender'})
                   </span>
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <CheckCircle2
                     className={`w-3 h-3 ${
-                      myFeeConfirmed ? 'text-[#7CEB7E]' : 'text-[#5A655D]'
+                      myFeeConfirmed ? 'text-[#7CEB7E]' : 'text-[#525252]'
                     }`}
                   />
                   <span>Me</span>
-                  <span className="text-[#6E7870]">
+                  <span className="text-[#737373]">
                     ({isBuyer ? 'Sender' : 'Receiver'})
                   </span>
                 </span>
@@ -1664,8 +1709,8 @@ export function DealRoom({
   return (
     <div className="space-y-5">
       {/* Main Deal Summary + Payment Invoice Card */}
-      <div className="rounded-xl border border-[#191E19] bg-[#0B0D0B] overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#161B16] flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0A0A0A] overflow-hidden">
+        <div className="px-6 py-4 border-b border-[#1A1A1A] flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -1676,7 +1721,7 @@ export function DealRoom({
                   onBack();
                 }
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#1E251F] bg-[#121512] text-xs font-medium text-[#A5AEA7] hover:text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#242424] bg-[#121212] text-xs font-medium text-[#A3A3A3] hover:text-white cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               {deal.status === 'awaiting_deposit' && !isAdminView && feeConfirmed
@@ -1684,7 +1729,7 @@ export function DealRoom({
                 : 'Back'}
             </button>
             <div className="flex items-center gap-2 text-xs">
-              <span className="text-[#6E7870]">Deal</span>
+              <span className="text-[#737373]">Deal</span>
               <span className="font-mono font-bold text-white">{deal.dealCode}</span>
               <button
                 type="button"
@@ -1728,14 +1773,14 @@ export function DealRoom({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-bold text-white">Payment Invoice</h2>
-              <p className="text-xs text-[#8C968E]">
+              <p className="text-xs text-[#8C8C8C]">
                 Please notify staff if support is required
               </p>
             </div>
             <div className="inline-flex items-center gap-2 text-xs text-white font-medium">
               <CoinLogo coin={deal.coin} size={18} />
               <span>
-                {coinInfo.name} · <span className="text-[#8C968E]">{coinInfo.network}</span>
+                {coinInfo.name} · <span className="text-[#8C8C8C]">{coinInfo.network}</span>
               </span>
             </div>
           </div>
@@ -1754,7 +1799,7 @@ export function DealRoom({
           {/* Two Side-by-Side Cards: Deal Summary & Payment Invoice */}
           <div className="grid md:grid-cols-2 gap-4 items-stretch">
             {/* Left Card: Deal Summary */}
-            <div className="rounded-xl border border-[#1E251F] bg-[#101310] p-4 space-y-3 flex flex-col justify-between">
+            <div className="rounded-xl border border-[#222222] bg-[#101010] p-4 space-y-3 flex flex-col justify-between">
               <div className="space-y-3">
                 <div className="flex items-center gap-2 text-xs font-bold text-white">
                   <ShieldCheck className="w-4 h-4 text-[#7CEB7E]" />
@@ -1763,8 +1808,8 @@ export function DealRoom({
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="space-y-1">
-                    <div className="text-[11px] text-[#8C968E]">Sender</div>
-                    <div className="rounded-md border border-[#1F2720] bg-[#161B17] px-3 py-2 text-xs font-semibold text-white truncate">
+                    <div className="text-[11px] text-[#8C8C8C]">Sender</div>
+                    <div className="rounded-md border border-[#242424] bg-[#161616] px-3 py-2 text-xs font-semibold text-white truncate">
                       {deal.buyerId === currentUser.id
                         ? 'Me'
                         : deal.buyerUsername
@@ -1773,8 +1818,8 @@ export function DealRoom({
                     </div>
                   </div>
                   <div className="space-y-1">
-                    <div className="text-[11px] text-[#8C968E]">Receiver</div>
-                    <div className="rounded-md border border-[#1F2720] bg-[#161B17] px-3 py-2 text-xs font-semibold text-white truncate">
+                    <div className="text-[11px] text-[#8C8C8C]">Receiver</div>
+                    <div className="rounded-md border border-[#242424] bg-[#161616] px-3 py-2 text-xs font-semibold text-white truncate">
                       {deal.sellerId === currentUser.id
                         ? 'Me'
                         : deal.sellerUsername
@@ -1786,26 +1831,25 @@ export function DealRoom({
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="space-y-1">
-                    <div className="text-[11px] text-[#8C968E]">Coin</div>
-                    <div className="rounded-md border border-[#1F2720] bg-[#161B17] px-3 py-2 text-xs font-semibold text-white flex items-center gap-2">
+                    <div className="text-[11px] text-[#8C8C8C]">Coin</div>
+                    <div className="rounded-md border border-[#242424] bg-[#161616] px-3 py-2 text-xs font-semibold text-white flex items-center gap-2">
                       <CoinLogo coin={deal.coin} size={16} />
                       <span className="truncate">{coinInfo.name}</span>
                     </div>
                   </div>
                   <div className="space-y-1">
-                    <div className="text-[11px] text-[#8C968E]">Deal Value</div>
-                    <div className="rounded-md border border-[#1F2720] bg-[#161B17] px-3 py-2 text-xs font-semibold text-white flex items-center justify-between gap-2 font-mono tabular-nums">
-                      <span>{deal.amount}</span>
-                      <span className="text-[#8C968E]">{coinInfo.symbol}</span>
+                    <div className="text-[11px] text-[#8C8C8C]">Deal Value</div>
+                    <div className="rounded-md border border-[#242424] bg-[#161616] px-3 py-2 text-xs font-semibold text-white flex items-center justify-between gap-2 font-mono tabular-nums">
+                      <span className="truncate">{formatDealAmountDisplay(deal.amount, deal.coin)}</span>
                     </div>
                   </div>
                 </div>
 
                 <div className="space-y-1">
-                  <div className="text-[11px] text-[#8C968E]">Fee</div>
-                  <div className="rounded-md border border-[#1F2720] bg-[#161B17] px-3 py-2 text-xs flex items-center justify-between gap-2">
+                  <div className="text-[11px] text-[#8C8C8C]">Fee</div>
+                  <div className="rounded-md border border-[#242424] bg-[#161616] px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold text-white font-mono tabular-nums">
-                      0.5% ({feeBreakdown.totalFee} {coinInfo.symbol})
+                      0.5% ({formatDealAmountDisplay(feeBreakdown.totalFee, deal.coin)})
                     </span>
                     <span className="text-[11px] text-[#7CEB7E]">{feePayerLabel}</span>
                   </div>
@@ -1813,13 +1857,13 @@ export function DealRoom({
               </div>
 
               {(deal.terms || deal.dealCategory) && (
-                <div className="rounded-md border border-[#1C221D] bg-[#0B0E0B] p-2.5 space-y-1">
+                <div className="rounded-md border border-[#222222] bg-[#0B0B0B] p-2.5 space-y-1">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-[#6E7870]">Deal Details</span>
+                    <span className="text-[#737373]">Deal Details</span>
                     <span className="text-[#7CEB7E] font-medium">{deal.dealCategory}</span>
                   </div>
                   {deal.terms && (
-                    <p className="text-xs text-[#D7E0DB] whitespace-pre-wrap leading-relaxed">
+                    <p className="text-xs text-[#DCDCDC] whitespace-pre-wrap leading-relaxed">
                       {deal.terms}
                     </p>
                   )}
@@ -1828,14 +1872,14 @@ export function DealRoom({
             </div>
 
             {/* Right Card: Payment Invoice */}
-            <div className="rounded-xl border border-[#1E251F] bg-[#101310] p-4 space-y-3 flex flex-col justify-between">
+            <div className="rounded-xl border border-[#222222] bg-[#101010] p-4 space-y-3 flex flex-col justify-between">
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 text-xs font-bold text-white">
-                    <Wallet className="w-4 h-4 text-[#7CEB7E]" />
+                    <ShieldCheck className="w-4 h-4 text-[#7CEB7E]" />
                     <span>Payment Invoice</span>
                   </div>
-                  <p className="text-[11px] text-[#8C968E] leading-relaxed">
+                  <p className="text-[11px] text-[#8C8C8C] leading-relaxed">
                     Please send funds as a part of the deal to the Middleman address below
                   </p>
                 </div>
@@ -1862,12 +1906,12 @@ export function DealRoom({
 
               <div className="space-y-2.5">
                 <div className="space-y-1">
-                  <div className="flex items-center gap-1.5 text-[11px] text-[#8C968E]">
+                  <div className="flex items-center gap-1.5 text-[11px] text-[#8C8C8C]">
                     <span>Address:</span>
                     <button
                       type="button"
                       onClick={() => copyText('addr', coinInfo.address)}
-                      className="text-[#8C968E] hover:text-[#7CEB7E] cursor-pointer"
+                      className="text-[#8C8C8C] hover:text-[#7CEB7E] cursor-pointer"
                       title="Copy Address"
                     >
                       {copiedKey === 'addr' ? (
@@ -1880,21 +1924,21 @@ export function DealRoom({
                   <button
                     type="button"
                     onClick={() => copyText('addr', coinInfo.address)}
-                    className="w-full text-left rounded-md border border-[#1F2720] bg-[#161B17] hover:border-[#2E3C30] px-3 py-2 text-xs font-mono text-white break-all cursor-pointer transition-colors"
+                    className="w-full text-left rounded-md border border-[#242424] bg-[#161616] hover:border-[#363636] px-3 py-2 text-xs font-mono text-white break-all cursor-pointer transition-colors"
                   >
                     {coinInfo.address}
                   </button>
                 </div>
 
                 <div className="space-y-1">
-                  <div className="flex items-center gap-1.5 text-[11px] text-[#8C968E]">
+                  <div className="flex items-center gap-1.5 text-[11px] text-[#8C8C8C]">
                     <span>Amount:</span>
                     <button
                       type="button"
                       onClick={() =>
                         copyText('amt', String(feeBreakdown.senderFundsRequired))
                       }
-                      className="text-[#8C968E] hover:text-[#7CEB7E] cursor-pointer"
+                      className="text-[#8C8C8C] hover:text-[#7CEB7E] cursor-pointer"
                       title="Copy Amount"
                     >
                       {copiedKey === 'amt' ? (
@@ -1904,12 +1948,12 @@ export function DealRoom({
                       )}
                     </button>
                   </div>
-                  <div className="rounded-md border border-[#1F2720] bg-[#161B17] px-3 py-2 text-xs flex items-center justify-between gap-2 font-mono tabular-nums">
+                  <div className="rounded-md border border-[#242424] bg-[#161616] px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums">
                     <span className="font-semibold text-white">
-                      {feeBreakdown.senderFundsRequired} {coinInfo.symbol}
+                      {formatDealAmountDisplay(feeBreakdown.senderFundsRequired, deal.coin)}
                     </span>
-                    <span className="text-[11px] text-[#8C968E]">
-                      Seller gets {feeBreakdown.sellerReceives} {coinInfo.symbol}
+                    <span className="text-[11px] text-[#8C8C8C]">
+                      Seller gets {formatDealAmountDisplay(feeBreakdown.sellerReceives, deal.coin)}
                     </span>
                   </div>
                 </div>
@@ -1918,27 +1962,38 @@ export function DealRoom({
           </div>
 
           {/* Current status bar */}
-          <div className="rounded-xl border border-[#1E251F] bg-[#101310] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs text-[#8C968E]">Current status:</span>
+          <div className="rounded-xl border border-[#222222] bg-[#101010] px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs text-[#737373]">Current status:</span>
             <div className="flex items-center gap-2 text-xs font-semibold text-white">
-              <span
-                className={`w-2.5 h-2.5 rounded-full ${
-                  deal.status === 'disputed'
-                    ? 'bg-amber-400'
-                    : deal.status === 'cancelled'
-                      ? 'bg-red-400'
-                      : 'bg-[#7CEB7E]'
-                }`}
-              />
+              {deal.status === 'awaiting_deposit' ? (
+                <CheckCircle2 className="w-4 h-4 text-[#7CEB7E]" />
+              ) : (
+                <span
+                  className={`w-2.5 h-2.5 rounded-full ${
+                    deal.status === 'disputed'
+                      ? 'bg-amber-400'
+                      : deal.status === 'cancelled'
+                        ? 'bg-red-400'
+                        : 'bg-[#7CEB7E]'
+                  }`}
+                />
+              )}
               <span>{statusDisplayLabel}</span>
             </div>
-            <span className="px-3 py-1 rounded-md bg-[#2E7D32]/30 border border-[#7CEB7E]/30 text-[11px] font-medium text-[#7CEB7E]">
-              {deal.status === 'awaiting_deposit'
-                ? 'Checking...'
-                : deal.status === 'funded'
-                  ? 'In Escrow'
-                  : statusDisplayLabel}
-            </span>
+            {deal.status === 'awaiting_deposit' ? (
+              <button
+                type="button"
+                onClick={handleAutoCheckBlockchain}
+                disabled={scanningTxs}
+                className="bg-[#7CEB7E] hover:bg-[#91F393] text-[#051208] font-semibold text-xs px-4 py-1.5 rounded-md cursor-pointer disabled:opacity-60 transition-colors"
+              >
+                {scanningTxs ? 'Checking...' : 'Check again'}
+              </button>
+            ) : (
+              <span className="px-3 py-1 rounded-md bg-[#2E7D32]/30 border border-[#7CEB7E]/30 text-[11px] font-medium text-[#7CEB7E]">
+                {deal.status === 'funded' ? 'In Escrow' : statusDisplayLabel}
+              </span>
+            )}
           </div>
 
           {/* Funded / Settled / Dispute status details */}
@@ -1962,7 +2017,10 @@ export function DealRoom({
                           : 'On-Chain Deposit Verified — Funds Arrived'}
                 </span>
                 <span className="tabular-nums font-mono">
-                  {deal.confirmedAmount ?? feeBreakdown.senderFundsRequired} {coinInfo.symbol}
+                  {formatDealAmountDisplay(
+                    deal.confirmedAmount ?? feeBreakdown.senderFundsRequired,
+                    deal.coin
+                  )}
                 </span>
               </div>
               {deal.txHash && !isWalletFunded && !isAdminFunded ? (
@@ -1970,7 +2028,7 @@ export function DealRoom({
                   href={`${coinInfo.explorerTxUrl}${deal.txHash}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-mono text-[#8C968E] hover:text-[#7CEB7E] break-all"
+                  className="inline-flex items-center gap-1 text-xs font-mono text-[#8C8C8C] hover:text-[#7CEB7E] break-all"
                 >
                   {deal.txHash}
                   <ExternalLink className="w-3 h-3 shrink-0" />
@@ -1982,7 +2040,7 @@ export function DealRoom({
               ) : (
                 <div className="text-[11px] text-[#9BF39A]/85">
                   {deal.status === 'released'
-                    ? `Escrow settled — ${feeBreakdown.sellerReceives} ${coinInfo.symbol} released to @${deal.sellerUsername || 'seller'}`
+                    ? `Escrow settled — ${formatDealAmountDisplay(feeBreakdown.sellerReceives, deal.coin)} released to @${deal.sellerUsername || 'seller'}`
                     : deal.status === 'refunded'
                       ? `Escrow settled — funds refunded to @${deal.buyerUsername || 'buyer'}`
                       : 'Escrow deposit verified — funds arrived safely'}
@@ -2004,7 +2062,7 @@ export function DealRoom({
           )}
 
           {deal.resolutionNote && (
-            <div className="rounded-lg border border-[#181D18] bg-[#070907] p-3 text-xs text-[#A5AEA7]">
+            <div className="rounded-lg border border-[#1E1E1E] bg-[#080808] p-3 text-xs text-[#A3A3A3]">
               Resolution: {deal.resolutionNote}
             </div>
           )}
@@ -2014,164 +2072,118 @@ export function DealRoom({
       {/* Escrow Controls & Live Deal Room Chat */}
       <div className="grid lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-5 space-y-4">
-          {/* Escrow Funding Box */}
-          {deal.status === 'awaiting_deposit' && (
-            <div className="rounded-xl border border-[#181D18] bg-[#0B0D0B] p-5 space-y-4">
+          {/* Released Payout Receiving Address Box */}
+          {deal.status === 'released' && (
+            <div className="rounded-xl border border-[#7CEB7E]/40 bg-[#0A0A0A] p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-white">Fund Escrow</h3>
+                <h3 className="text-sm font-semibold text-white inline-flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-[#7CEB7E]" />
+                  Receiving Payout Address
+                </h3>
                 <span className="text-[11px] font-mono text-[#7CEB7E] tabular-nums">
-                  {feeBreakdown.senderFundsRequired} {coinInfo.symbol}
+                  {formatDealAmountDisplay(feeBreakdown.sellerReceives, deal.coin)}
                 </span>
               </div>
+              <p className="text-xs text-[#8C8C8C] leading-relaxed">
+                Escrow funds have been successfully released. Enter your external receiving wallet address on {coinInfo.network} to receive your payout.
+              </p>
 
-              <div className="grid grid-cols-2 p-1 rounded-lg bg-[#070907] border border-[#181D18]">
-                <button
-                  type="button"
-                  onClick={() => setFundingMode('wallet')}
-                  className={`py-2 px-2.5 rounded-md text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                    fundingMode === 'wallet'
-                      ? 'bg-[#7CEB7E] text-[#051208]'
-                      : 'text-[#8C968E] hover:text-white'
-                  }`}
-                >
-                  <Wallet className="w-3.5 h-3.5" />
-                  Escrow Wallet
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFundingMode('onchain')}
-                  className={`py-2 px-2.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                    fundingMode === 'onchain'
-                      ? 'bg-[#7CEB7E] text-[#051208]'
-                      : 'text-[#8C968E] hover:text-white'
-                  }`}
-                >
-                  On-Chain Deposit
-                </button>
-              </div>
-
-              {fundingMode === 'wallet' ? (
-                <div className="space-y-3">
-                  {!isBuyer ? (
-                    <div className="rounded-lg border border-[#181D18] bg-[#070907] p-3 text-xs text-[#8C968E]">
-                      Waiting for Sender (@{deal.buyerUsername}) to lock funds in escrow.
-                    </div>
-                  ) : (
-                    <>
-                      <div className="rounded-lg border border-[#181D18] bg-[#070907] p-3 space-y-1.5 text-xs">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[#8C968E]">Your {coinInfo.symbol} Balance</span>
-                          <span className="font-mono font-bold text-[#7CEB7E] tabular-nums">
-                            {buyerWalletAvail} {coinInfo.symbol}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-[#8C968E]">Amount Required</span>
-                          <span className="font-mono text-white tabular-nums">
-                            {feeBreakdown.senderFundsRequired} {coinInfo.symbol}
-                          </span>
-                        </div>
-                      </div>
-
-                      {buyerWalletAvail + 1e-12 < feeBreakdown.senderFundsRequired && (
-                        <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
-                          <span>Insufficient wallet balance.</span>
-                          <div className="flex items-center gap-2">
-                            {onGoWallet && (
-                              <button
-                                type="button"
-                                onClick={onGoWallet}
-                                className="px-2.5 py-1 rounded bg-amber-400 text-[#191002] font-semibold text-[11px] cursor-pointer"
-                              >
-                                Deposit Wallet
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => setFundingMode('onchain')}
-                              className="px-2.5 py-1 rounded border border-amber-400/50 text-amber-200 text-[11px] cursor-pointer"
-                            >
-                              Use TXID
-                            </button>
-                          </div>
-                        </div>
-                      )}
-
-                      <button
-                        type="button"
-                        disabled={!canWalletFund || fundingWallet}
-                        onClick={handleFundFromWallet}
-                        className="w-full py-2.5 rounded-md bg-[#7CEB7E] text-[#051208] font-bold text-xs hover:bg-[#91F393] disabled:opacity-50 cursor-pointer"
-                      >
-                        {fundingWallet
-                          ? 'Locking Balance...'
-                          : `Lock ${feeBreakdown.senderFundsRequired} ${coinInfo.symbol} from Wallet`}
-                      </button>
-                    </>
-                  )}
+              {deal.receiverPayoutAddress ? (
+                <div className="rounded-lg bg-[#080808] border border-[#1E1E1E] p-3 space-y-1">
+                  <div className="text-[10px] text-[#8C8C8C]">Submitted Receiving Address</div>
+                  <div className="font-mono text-xs text-[#7CEB7E] break-all">{deal.receiverPayoutAddress}</div>
                 </div>
               ) : (
-                <div className="space-y-3">
-                  <p className="text-xs text-[#8C968E]">
-                    Send {feeBreakdown.senderFundsRequired} {coinInfo.symbol} on {coinInfo.network} to the invoice address above, then verify your TXID below.
-                  </p>
-                  <form onSubmit={handleVerifyDeposit} className="space-y-2.5">
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!payoutAddrInput.trim()) return;
+                    setSubmittingAddress(true);
+                    setError(null);
+                    try {
+                      await submitReceiverPayoutAddress(deal, payoutAddrInput, currentUser);
+                      setActionMsg('Receiving wallet address saved successfully!');
+                      onDealUpdated?.();
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : 'Could not save payout address.');
+                    } finally {
+                      setSubmittingAddress(false);
+                    }
+                  }}
+                  className="space-y-3"
+                >
+                  <div>
+                    <label className="block text-[11px] text-[#8C8C8C] mb-1.5">
+                      Your {coinInfo.symbol} ({coinInfo.network}) Address
+                    </label>
                     <input
                       type="text"
                       required
-                      value={txHashInput}
-                      onChange={(e) => setTxHashInput(e.target.value)}
-                      placeholder={coinInfo.txHashHint}
-                      disabled={!isAdmin && !rolesConfirmed}
-                      className="w-full rounded-md bg-[#070907] border border-[#1E251F] px-3 py-2 text-xs font-mono text-white placeholder-[#566158] focus:outline-none focus:border-[#7CEB7E]"
+                      value={payoutAddrInput}
+                      onChange={(e) => setPayoutAddrInput(e.target.value)}
+                      placeholder={`Enter external ${coinInfo.symbol} address...`}
+                      className="w-full rounded-lg bg-[#080808] border border-[#242424] px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#7CEB7E]"
                     />
-                    <button
-                      type="submit"
-                      disabled={verifyingTx || (!isAdmin && !rolesConfirmed)}
-                      className="w-full py-2.5 rounded-md bg-[#7CEB7E] text-[#051208] font-bold text-xs hover:bg-[#91F393] disabled:opacity-50 cursor-pointer"
-                    >
-                      {verifyingTx ? 'Verifying On-Chain...' : 'Confirm On-Chain Deposit'}
-                    </button>
-                  </form>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={submittingAddress}
+                    className="w-full py-2.5 rounded-lg bg-[#7CEB7E] text-[#051208] font-bold text-xs hover:bg-[#91F393] disabled:opacity-50 cursor-pointer"
+                  >
+                    {submittingAddress ? 'Saving Address...' : 'Submit Receiving Address'}
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
 
-                  {(deal.coin === 'BTC' || deal.coin === 'LTC' || deal.coin === 'SOL') && (
-                    <div className="pt-2 border-t border-[#181D18] space-y-2">
-                      <button
-                        type="button"
-                        onClick={handleScanIncoming}
-                        disabled={scanningTxs}
-                        className="inline-flex items-center gap-1.5 text-xs text-[#7CEB7E] hover:underline cursor-pointer"
-                      >
-                        <Search className="w-3.5 h-3.5" />
-                        {scanningTxs
-                          ? 'Scanning...'
-                          : `Scan recent incoming ${coinInfo.symbol} transactions`}
-                      </button>
-                      {scannedTxs.length > 0 && (
-                        <div className="space-y-1.5 max-h-32 overflow-y-auto">
-                          {scannedTxs.map((tx) => (
-                            <button
-                              key={tx.txHash}
-                              type="button"
-                              onClick={() => setTxHashInput(tx.txHash)}
-                              className="w-full text-left px-2.5 py-1.5 rounded bg-[#070907] border border-[#181D18] text-[11px] font-mono text-[#A5AEA7] flex items-center justify-between gap-2 cursor-pointer"
-                            >
-                              <span className="truncate">{tx.txHash}</span>
-                              <span className="text-[#7CEB7E] shrink-0">
-                                {tx.amount !== null
-                                  ? `${tx.amount} ${coinInfo.symbol}`
-                                  : tx.confirmed
-                                    ? 'Confirmed'
-                                    : 'Pending'}
-                              </span>
-                            </button>
-                          ))}
+          {/* Escrow Funding Box */}
+          {deal.status === 'awaiting_deposit' && (
+            <div className="rounded-xl border border-[#1E1E1E] bg-[#0A0A0A] p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-white">Fund Escrow</h3>
+                <span className="text-[11px] font-mono text-[#7CEB7E] tabular-nums">
+                  {formatDealAmountDisplay(feeBreakdown.senderFundsRequired, deal.coin)}
+                </span>
+              </div>
+
+              <div className="space-y-3">
+                <p className="text-xs text-[#8C8C8C] leading-relaxed">
+                  Send {formatDealAmountDisplay(feeBreakdown.senderFundsRequired, deal.coin)} on {coinInfo.network} to the invoice address above, then click below to automatically scan the blockchain.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleAutoCheckBlockchain}
+                  disabled={scanningTxs || (!isAdmin && !rolesConfirmed)}
+                  className="w-full py-2.5 rounded-md bg-[#7CEB7E] text-[#051208] font-bold text-xs hover:bg-[#91F393] disabled:opacity-50 cursor-pointer inline-flex items-center justify-center gap-2"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${scanningTxs ? 'animate-spin' : ''}`} />
+                  {scanningTxs ? 'Checking Blockchain...' : 'Check Blockchain for Deposit'}
+                </button>
+
+                  {scannedTxs.length > 0 && (
+                    <div className="pt-2 border-t border-[#1E1E1E] space-y-1.5 max-h-36 overflow-y-auto">
+                      <div className="text-[11px] text-[#737373]">
+                        Recent unclaimed incoming transactions
+                      </div>
+                      {scannedTxs.map((tx) => (
+                        <div
+                          key={tx.txHash}
+                          className="w-full px-2.5 py-1.5 rounded bg-[#080808] border border-[#1E1E1E] text-[11px] font-mono text-[#A3A3A3] flex items-center justify-between gap-2"
+                        >
+                          <span className="truncate">{tx.txHash}</span>
+                          <span className="text-[#7CEB7E] shrink-0">
+                            {tx.amount !== null
+                              ? `${tx.amount} ${coinInfo.symbol}${tx.confirmed ? '' : ' (Pending)'}`
+                              : tx.confirmed
+                                ? 'Confirmed'
+                                : 'Pending'}
+                          </span>
                         </div>
-                      )}
+                      ))}
                     </div>
                   )}
                 </div>
-              )}
             </div>
           )}
 
@@ -2180,7 +2192,7 @@ export function DealRoom({
             (deal.status === 'funded' ||
               deal.status === 'awaiting_counterparty' ||
               deal.status === 'awaiting_deposit') && (
-              <div className="rounded-xl border border-[#181D18] bg-[#0B0D0B] p-5 space-y-3">
+              <div className="rounded-xl border border-[#1E1E1E] bg-[#0A0A0A] p-5 space-y-3">
                 <h3 className="text-sm font-semibold text-white">Deal Actions</h3>
 
                 {deal.status === 'funded' && isBuyer && (
@@ -2192,11 +2204,12 @@ export function DealRoom({
                   >
                     {confirmReleaseArm
                       ? `Click again to confirm Release to @${deal.sellerUsername}`
-                      : `Release ${
+                      : `Release ${formatDealAmountDisplay(
                           deal.feePayer
                             ? feeBreakdown.sellerReceives
-                            : (deal.confirmedAmount ?? deal.amount)
-                        } ${coinInfo.symbol} to @${deal.sellerUsername}`}
+                            : (deal.confirmedAmount ?? deal.amount),
+                          deal.coin
+                        )} to @${deal.sellerUsername}`}
                   </button>
                 )}
 
@@ -2218,7 +2231,7 @@ export function DealRoom({
                           value={disputeReason}
                           onChange={(e) => setDisputeReason(e.target.value)}
                           placeholder="Describe the dispute clearly..."
-                          className="w-full rounded-md bg-[#070907] border border-amber-500/40 px-3 py-2 text-xs text-white focus:outline-none"
+                          className="w-full rounded-md bg-[#080808] border border-amber-500/40 px-3 py-2 text-xs text-white focus:outline-none"
                         />
                         <div className="flex items-center gap-2">
                           <button
@@ -2231,7 +2244,7 @@ export function DealRoom({
                           <button
                             type="button"
                             onClick={() => setShowDisputeForm(false)}
-                            className="px-3 py-2 rounded-md border border-[#1E251F] text-xs text-[#8C968E] cursor-pointer"
+                            className="px-3 py-2 rounded-md border border-[#242424] text-xs text-[#8C8C8C] cursor-pointer"
                           >
                             Cancel
                           </button>
@@ -2259,19 +2272,19 @@ export function DealRoom({
           {/* Admin Escrow Controls */}
           {isAdmin &&
             !['released', 'refunded', 'cancelled'].includes(deal.status) && (
-              <div className="rounded-xl border border-[#7CEB7E]/35 bg-[#0B0D0B] p-5 space-y-4">
+              <div className="rounded-xl border border-[#7CEB7E]/35 bg-[#0A0A0A] p-5 space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold text-[#7CEB7E]">
                     Admin Escrow Controls
                   </h3>
-                  <span className="text-[11px] font-mono text-[#6E7870]">
+                  <span className="text-[11px] font-mono text-[#737373]">
                     Admin Override
                   </span>
                 </div>
 
                 {(deal.status === 'awaiting_counterparty' ||
                   deal.status === 'awaiting_deposit') && (
-                  <div className="rounded-lg border border-[#181D18] bg-[#070907] p-3.5 space-y-2.5">
+                  <div className="rounded-lg border border-[#1E1E1E] bg-[#080808] p-3.5 space-y-2.5">
                     <div className="text-xs font-semibold text-white">
                       Confirm Funds Arrived
                     </div>
@@ -2283,7 +2296,7 @@ export function DealRoom({
                         value={adminMarkAmount}
                         onChange={(e) => setAdminMarkAmount(e.target.value)}
                         placeholder={`Amount (${deal.amount} ${coinInfo.symbol})`}
-                        className="flex-1 rounded-md bg-[#060706] border border-[#1E251F] px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#7CEB7E]"
+                        className="flex-1 rounded-md bg-[#050505] border border-[#242424] px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#7CEB7E]"
                       />
                       <button
                         type="button"
@@ -2305,7 +2318,7 @@ export function DealRoom({
                       className={`py-2 px-2 rounded-md text-xs font-medium border cursor-pointer ${
                         adminAction === 'release_to_seller'
                           ? 'bg-[#7CEB7E] text-[#051208] border-[#7CEB7E]'
-                          : 'bg-[#070907] text-[#8C968E] border-[#1E251F]'
+                          : 'bg-[#080808] text-[#8C8C8C] border-[#242424]'
                       }`}
                     >
                       Release Seller
@@ -2316,7 +2329,7 @@ export function DealRoom({
                       className={`py-2 px-2 rounded-md text-xs font-medium border cursor-pointer ${
                         adminAction === 'refund_to_buyer'
                           ? 'bg-amber-500 text-[#180E02] border-amber-500'
-                          : 'bg-[#070907] text-[#8C968E] border-[#1E251F]'
+                          : 'bg-[#080808] text-[#8C8C8C] border-[#242424]'
                       }`}
                     >
                       Refund Buyer
@@ -2327,7 +2340,7 @@ export function DealRoom({
                       className={`py-2 px-2 rounded-md text-xs font-medium border cursor-pointer ${
                         adminAction === 'split'
                           ? 'bg-[#7CEB7E] text-[#051208] border-[#7CEB7E]'
-                          : 'bg-[#070907] text-[#8C968E] border-[#1E251F]'
+                          : 'bg-[#080808] text-[#8C8C8C] border-[#242424]'
                       }`}
                     >
                       Split Funds
@@ -2342,13 +2355,13 @@ export function DealRoom({
                       value={adminRecipientInput}
                       onChange={(e) => setAdminRecipientInput(e.target.value)}
                       placeholder="Recipient @username"
-                      className="w-full rounded-md bg-[#070907] border border-amber-500/40 px-3 py-2 text-xs text-white focus:outline-none"
+                      className="w-full rounded-md bg-[#080808] border border-amber-500/40 px-3 py-2 text-xs text-white focus:outline-none"
                     />
                   )}
 
                   {adminAction === 'split' && (
                     <div>
-                      <label className="block text-xs text-[#8C968E] mb-1">
+                      <label className="block text-xs text-[#8C8C8C] mb-1">
                         Seller Share: {splitSellerPct}%
                       </label>
                       <input
@@ -2367,7 +2380,7 @@ export function DealRoom({
                     value={resolutionNote}
                     onChange={(e) => setResolutionNote(e.target.value)}
                     placeholder="Admin note (optional)..."
-                    className="w-full rounded-md bg-[#070907] border border-[#1E251F] px-3 py-2 text-xs text-white focus:outline-none focus:border-[#7CEB7E]"
+                    className="w-full rounded-md bg-[#080808] border border-[#242424] px-3 py-2 text-xs text-white focus:outline-none focus:border-[#7CEB7E]"
                   />
 
                   <div className="grid sm:grid-cols-2 gap-2">
@@ -2407,7 +2420,7 @@ export function DealRoom({
           onClick={() => setQrModalOpen(false)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl border border-[#1E251F] bg-[#0E120F] p-6 space-y-4 text-center shadow-2xl relative"
+            className="w-full max-w-sm rounded-2xl border border-[#242424] bg-[#0C0C0C] p-6 space-y-4 text-center shadow-2xl relative"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -2420,7 +2433,7 @@ export function DealRoom({
               <button
                 type="button"
                 onClick={() => setQrModalOpen(false)}
-                className="text-[#8C968E] hover:text-white cursor-pointer p-1 text-sm"
+                className="text-[#8C8C8C] hover:text-white cursor-pointer p-1 text-sm"
               >
                 ✕
               </button>
@@ -2435,13 +2448,13 @@ export function DealRoom({
             </div>
 
             <div className="space-y-1">
-              <div className="text-[11px] text-[#8C968E]">
+              <div className="text-[11px] text-[#8C8C8C]">
                 Deposit Address ({coinInfo.network})
               </div>
               <button
                 type="button"
                 onClick={() => copyText('addr_modal', coinInfo.address)}
-                className="w-full text-center rounded-lg border border-[#1F2720] bg-[#161B17] hover:border-[#2E3C30] px-3 py-2 text-xs font-mono text-white break-all cursor-pointer transition-colors"
+                className="w-full text-center rounded-lg border border-[#242424] bg-[#141414] hover:border-[#363636] px-3 py-2 text-xs font-mono text-white break-all cursor-pointer transition-colors"
               >
                 {coinInfo.address}
               </button>

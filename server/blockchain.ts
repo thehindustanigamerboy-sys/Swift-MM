@@ -774,17 +774,133 @@ export async function fetchRecentIncomingTransactions(
     if (coin === 'SOL') {
       const sigs = (await rpcCall('SOL', 'getSignaturesForAddress', [
         config.address,
-        { limit: 10 },
+        { limit: 8 },
       ])) as Array<{ signature: string; confirmationStatus?: string; err: unknown }>;
-      return (sigs ?? [])
-        .filter((s) => s.err === null)
-        .map((s) => ({
-          txHash: s.signature,
-          confirmed:
+      const validSigs = (sigs ?? []).filter((s) => s.err === null).slice(0, 6);
+      const inspected = await Promise.all(
+        validSigs.map(async (s) => {
+          const confirmed =
             s.confirmationStatus === 'confirmed' ||
-            s.confirmationStatus === 'finalized',
-          amount: null,
-        }));
+            s.confirmationStatus === 'finalized';
+          let amount: number | null = null;
+          try {
+            const tx = (await rpcCall('SOL', 'getTransaction', [
+              s.signature,
+              {
+                encoding: 'jsonParsed',
+                maxSupportedTransactionVersion: 0,
+                commitment: 'confirmed',
+              },
+            ])) as SolanaTransactionResult | null;
+            if (tx?.meta && tx.meta.err === null) {
+              const keys = (tx.transaction?.message?.accountKeys ?? []).map((k) =>
+                typeof k === 'string' ? k : k.pubkey
+              );
+              const idx = keys.findIndex((k) => k === config.address);
+              if (idx !== -1) {
+                const pre = tx.meta.preBalances?.[idx] ?? 0;
+                const post = tx.meta.postBalances?.[idx] ?? 0;
+                const delta = post - pre;
+                if (delta > 0) amount = delta / 1e9;
+              }
+            }
+          } catch {
+            amount = null;
+          }
+          return {
+            txHash: s.signature,
+            confirmed,
+            amount,
+          };
+        })
+      );
+      return inspected.filter((item) => item.amount === null || item.amount > 0);
+    }
+    if (coin === 'ETH') {
+      const targetLower = normalizeEvmAddress(config.address);
+      const data = (await fetchJsonWithTimeout(
+        `https://eth.blockscout.com/api/v2/addresses/${config.address}/transactions?filter=to`
+      )) as {
+        items?: Array<{
+          hash?: string;
+          to?: { hash?: string } | null;
+          value?: string;
+          result?: string;
+          status?: string;
+        }>;
+      };
+      return (data.items ?? [])
+        .filter(
+          (item) =>
+            item.hash &&
+            item.to?.hash &&
+            normalizeEvmAddress(item.to.hash) === targetLower
+        )
+        .slice(0, 10)
+        .map((item) => {
+          const wei = BigInt(item.value || '0');
+          const divisor = 10n ** 18n;
+          const whole = wei / divisor;
+          const frac = (wei % divisor).toString().padStart(18, '0').slice(0, 8);
+          const amount = parseFloat(`${whole.toString()}.${frac}`);
+          const confirmed =
+            item.status === 'ok' || item.result === 'success';
+          return {
+            txHash: item.hash!,
+            confirmed,
+            amount: amount > 0 ? amount : null,
+          };
+        })
+        .filter((item) => item.amount !== null && item.amount > 0);
+    }
+    if (coin === 'USDT_BEP20' || coin === 'USDT_POLYGON') {
+      const chain = coin === 'USDT_BEP20' ? 'BSC' : 'POLYGON';
+      const contract =
+        coin === 'USDT_BEP20' ? BSC_USDT_CONTRACT : POLYGON_USDT_CONTRACT;
+      const decimals = coin === 'USDT_BEP20' ? 18 : 6;
+      const paddedRecipient = `0x${config.address
+        .toLowerCase()
+        .replace(/^0x/, '')
+        .padStart(64, '0')}`;
+      const latestHex = (await rpcCall(chain, 'eth_blockNumber', [])) as string;
+      const latestBlock = parseInt(latestHex, 16);
+
+      const fetchLogs = async (span: number) => {
+        const fromBlock = Math.max(0, latestBlock - span);
+        return (await rpcCall(chain, 'eth_getLogs', [
+          {
+            fromBlock: `0x${fromBlock.toString(16)}`,
+            toBlock: 'latest',
+            address: contract,
+            topics: [ERC20_TRANSFER_TOPIC, null, paddedRecipient],
+          },
+        ])) as Array<{
+          transactionHash?: string;
+          data?: string;
+        }>;
+      };
+
+      let logs: Array<{ transactionHash?: string; data?: string }> = [];
+      try {
+        logs = await fetchLogs(1200);
+      } catch {
+        logs = await fetchLogs(300);
+      }
+
+      const byHash = new Map<string, number>();
+      for (const log of [...(logs ?? [])].reverse()) {
+        if (!log.transactionHash) continue;
+        const amt = hexToScaledAmount(log.data || '0x0', decimals);
+        if (amt <= 0) continue;
+        byHash.set(log.transactionHash, Number(((byHash.get(log.transactionHash) ?? 0) + amt).toFixed(8)));
+        if (byHash.size >= 10) break;
+      }
+
+      return Array.from(byHash.entries()).map(([txHash, amount]) => ({
+        txHash,
+        confirmed: true,
+        amount,
+      }));
     }
     return [];
   } catch {

@@ -20,6 +20,7 @@ import {
   calculateDealFeeBreakdown,
   COIN_LIST,
   DEAL_DETAIL_CATEGORIES,
+  formatDealAmountDisplay,
   isValidCoinId,
   SUPPORTED_COINS,
   type CoinId,
@@ -154,7 +155,7 @@ function mapUserDoc(data: Record<string, unknown>, balances?: WalletBalances): P
   };
 }
 
-function mapDealDoc(data: Record<string, unknown>): Deal {
+function mapDealDoc(data: Record<string, unknown>, docId?: string): Deal {
   const rawCat = String(data.dealCategory || 'Other');
   const dealCategory: DealDetailsCategory = (DEAL_DETAIL_CATEGORIES as readonly string[]).includes(rawCat)
     ? (rawCat as DealDetailsCategory)
@@ -163,8 +164,8 @@ function mapDealDoc(data: Record<string, unknown>): Deal {
     v === 'sender' || v === 'receiver' || v === 'split' ? v : null;
 
   return {
-    id: String(data.dealCode || ''),
-    dealCode: String(data.dealCode || ''),
+    id: docId || String(data.dealCode || ''),
+    dealCode: String(data.dealCode || docId || ''),
     title: String(data.title || ''),
     terms: String(data.terms || ''),
     dealCategory,
@@ -384,6 +385,11 @@ export async function claimPendingCreditsForUser(
   return claimedCount;
 }
 
+export function isReservedShortUsername(rawUsername: string): boolean {
+  const clean = rawUsername.trim().replace(/^@/, '');
+  return clean.length >= 1 && clean.length <= 4;
+}
+
 export async function registerUsernameProfile(params: {
   uid: string;
   email: string;
@@ -391,8 +397,14 @@ export async function registerUsernameProfile(params: {
   avatarUrl?: string | null;
 }): Promise<PublicUser> {
   const cleanUsername = params.username.trim().replace(/^@/, '');
-  if (!/^[a-zA-Z0-9_]{3,24}$/.test(cleanUsername)) {
-    throw new Error('Username must be 3–24 characters using only letters, numbers, and underscores.');
+  if (!/^[a-zA-Z0-9_]+$/.test(cleanUsername)) {
+    throw new Error('Username can only use letters, numbers, and underscores.');
+  }
+  if (cleanUsername.length <= 4) {
+    throw new Error(`Username @${cleanUsername} is already taken. Please choose another.`);
+  }
+  if (cleanUsername.length > 24) {
+    throw new Error('Username must be 5–24 characters using only letters, numbers, and underscores.');
   }
   const usernameLower = cleanUsername.toLowerCase();
   const isAdminEmail = isBootstrapAdminEmail(params.email);
@@ -490,10 +502,16 @@ export async function updateUserProfile(
 ): Promise<PublicUser> {
   const cleanUsername = nextUsernameInput.trim().replace(/^@/, '');
   if (!/^[a-zA-Z0-9_]{3,24}$/.test(cleanUsername)) {
-    throw new Error('Username must be 3–24 characters (letters, numbers, underscores).');
+    if (/^[a-zA-Z0-9_]{1,4}$/.test(cleanUsername)) {
+      throw new Error(`Username @${cleanUsername} is already taken. Please choose another.`);
+    }
+    throw new Error('Username must be 5–24 characters (letters, numbers, underscores).');
   }
   const oldLower = currentUser.username.toLowerCase();
   const newLower = cleanUsername.toLowerCase();
+  if (newLower !== oldLower && cleanUsername.length <= 4) {
+    throw new Error(`Username @${cleanUsername} is already taken. Please choose another.`);
+  }
   if (newLower === 'admin' && !isBootstrapAdminEmail(currentUser.email)) {
     throw new Error('The @admin handle is reserved for the Main Administrator.');
   }
@@ -545,19 +563,31 @@ export async function updateUserProfile(
 
 export async function resolveUsernameToDirectory(rawUsername: string): Promise<DirectoryUser | null> {
   const clean = rawUsername.trim().replace(/^@/, '').toLowerCase();
-  if (!/^[a-z0-9_]{3,24}$/.test(clean)) return null;
+  if (!/^[a-z0-9_]{1,24}$/.test(clean)) return null;
   try {
     const snap = await getDoc(doc(db, 'userDirectory', clean));
-    if (!snap.exists()) return null;
-    const d = snap.data() as Record<string, unknown>;
-    return {
-      id: String(d.uid),
-      username: String(d.username),
-      usernameLower: String(d.usernameLower),
-      avatarUrl: typeof d.avatarUrl === 'string' ? d.avatarUrl : null,
-      role: (d.role === 'admin' ? 'admin' : 'user') as UserRole,
-      createdAt: tsToStr(d.createdAt),
-    };
+    if (snap.exists()) {
+      const d = snap.data() as Record<string, unknown>;
+      return {
+        id: String(d.uid),
+        username: String(d.username),
+        usernameLower: String(d.usernameLower),
+        avatarUrl: typeof d.avatarUrl === 'string' ? d.avatarUrl : null,
+        role: (d.role === 'admin' ? 'admin' : 'user') as UserRole,
+        createdAt: tsToStr(d.createdAt),
+      };
+    }
+    if (clean.length >= 1 && clean.length <= 4) {
+      return {
+        id: `default_${clean}`,
+        username: clean,
+        usernameLower: clean,
+        avatarUrl: null,
+        role: 'user',
+        createdAt: new Date().toISOString(),
+      };
+    }
+    return null;
   } catch (err) {
     if (isPermissionErr(err)) handleFirestoreError(err, OperationType.GET, `userDirectory/${clean}`);
     throw err;
@@ -569,6 +599,7 @@ export async function searchDirectoryUsers(
   excludeUid?: string
 ): Promise<DirectoryUser[]> {
   const term = searchStr.trim().replace(/^@/, '').toLowerCase();
+  if (!term) return [];
   try {
     const snap = await getDocs(
       query(
@@ -591,10 +622,25 @@ export async function searchDirectoryUsers(
       })
       .filter((u) => !excludeUid || u.id !== excludeUid)
       .filter((u) => !term || u.usernameLower.includes(term));
+
+    if (term.length >= 1 && term.length <= 4) {
+      const exists = list.some((u) => u.usernameLower === term);
+      if (!exists) {
+        list.unshift({
+          id: `default_${term}`,
+          username: term,
+          usernameLower: term,
+          avatarUrl: null,
+          role: 'user',
+          createdAt: new Date().toISOString(),
+        });
+      }
+    }
+
     return list.slice(0, 15);
   } catch {
     // Fallback to single-document lookup by exact @username (allowed by allow get rule)
-    if (/^[a-z0-9_]{3,24}$/.test(term)) {
+    if (/^[a-z0-9_]{1,24}$/.test(term)) {
       try {
         const exact = await resolveUsernameToDirectory(term);
         if (exact && (!excludeUid || exact.id !== excludeUid)) {
@@ -990,7 +1036,7 @@ export async function createDeal(params: {
       userId: counterparty.id,
       type: 'deal_invite',
       title: 'New Escrow Deal Invite',
-      body: `@${params.user.username} added you to "${title}" (${params.amount} ${SUPPORTED_COINS[params.coin].symbol}).`,
+      body: `@${params.user.username} added you to "${title}" (${formatDealAmountDisplay(params.amount, params.coin)}).`,
       dealId: dealCode,
       dealCode,
       actorUsername: params.user.username,
@@ -1150,8 +1196,8 @@ export async function confirmDealRole(deal: Deal, actor: PublicUser): Promise<vo
 
   try {
     await updateDoc(doc(db, 'deals', deal.dealCode), {
-      buyerConfirmed: isBuyer ? true : deal.buyerConfirmed,
-      sellerConfirmed: isSeller ? true : deal.sellerConfirmed,
+      buyerConfirmed: isBuyer ? true : Boolean(deal.buyerConfirmed),
+      sellerConfirmed: isSeller ? true : Boolean(deal.sellerConfirmed),
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
@@ -1198,8 +1244,8 @@ export async function confirmDealDetails(deal: Deal, actor: PublicUser): Promise
 
   try {
     await updateDoc(doc(db, 'deals', deal.dealCode), {
-      detailsBuyerConfirmed: isBuyer ? true : deal.detailsBuyerConfirmed,
-      detailsSellerConfirmed: isSeller ? true : deal.detailsSellerConfirmed,
+      detailsBuyerConfirmed: isBuyer ? true : Boolean(deal.detailsBuyerConfirmed),
+      detailsSellerConfirmed: isSeller ? true : Boolean(deal.detailsSellerConfirmed),
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
@@ -1218,8 +1264,8 @@ export async function selectDealFeePayer(
   if (!isBuyer && !isSeller) {
     throw new Error('Only deal participants can select a fee option.');
   }
-  const nextBuyerPick = isBuyer ? option : deal.feeBuyerPick;
-  const nextSellerPick = isSeller ? option : deal.feeSellerPick;
+  const nextBuyerPick = isBuyer ? option : (deal.feeBuyerPick ?? null);
+  const nextSellerPick = isSeller ? option : (deal.feeSellerPick ?? null);
   const nextFeePayer =
     nextBuyerPick && nextSellerPick && nextBuyerPick === nextSellerPick ? nextBuyerPick : null;
 
@@ -1251,8 +1297,8 @@ export async function confirmDealFeePayer(deal: Deal, actor: PublicUser): Promis
   try {
     await updateDoc(doc(db, 'deals', deal.dealCode), {
       feePayer: deal.feeBuyerPick,
-      feeBuyerConfirmed: isBuyer ? true : deal.feeBuyerConfirmed,
-      feeSellerConfirmed: isSeller ? true : deal.feeSellerConfirmed,
+      feeBuyerConfirmed: isBuyer ? true : Boolean(deal.feeBuyerConfirmed),
+      feeSellerConfirmed: isSeller ? true : Boolean(deal.feeSellerConfirmed),
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
@@ -1344,11 +1390,22 @@ export async function fundDealFromWallet(deal: Deal, buyer: PublicUser): Promise
       userId: deal.sellerId,
       type: 'deal_funded',
       title: 'Escrow Funded via Wallet',
-      body: `@${buyer.username} locked ${deal.amount} ${SUPPORTED_COINS[deal.coin].symbol} into deal ${deal.dealCode} from their escrow wallet.`,
+      body: `@${buyer.username} locked ${formatDealAmountDisplay(deal.amount, deal.coin)} into deal ${deal.dealCode} from their escrow wallet.`,
       dealId: deal.dealCode,
       dealCode: deal.dealCode,
       actorUsername: buyer.username,
     });
+  }
+}
+
+export async function isTxHashAlreadyClaimed(txHash: string): Promise<boolean> {
+  const clean = txHash.trim();
+  if (!clean) return false;
+  try {
+    const snap = await getDoc(doc(db, 'verifiedTransactions', clean));
+    return snap.exists();
+  } catch {
+    return false;
   }
 }
 
@@ -1438,7 +1495,7 @@ export async function verifyDealOnChainDeposit(
       userId: uid,
       type: 'deal_funded',
       title: 'Escrow Deposit Confirmed',
-      body: `On-chain deposit of ${verification.amount} ${SUPPORTED_COINS[deal.coin].symbol} confirmed on deal ${deal.dealCode}.`,
+      body: `On-chain deposit of ${formatDealAmountDisplay(verification.amount, deal.coin)} confirmed on deal ${deal.dealCode}.`,
       dealId: deal.dealCode,
       dealCode: deal.dealCode,
       actorUsername: actor.username,
@@ -1536,11 +1593,25 @@ export async function releaseDealFunds(deal: Deal, actor: PublicUser): Promise<v
     userId: sellerUid,
     type: 'deal_released',
     title: 'Escrow Funds Released',
-    body: `${releaseAmount} ${SUPPORTED_COINS[deal.coin].symbol} released to your wallet from deal ${deal.dealCode}.`,
+    body: `${formatDealAmountDisplay(releaseAmount, deal.coin)} released to your wallet from deal ${deal.dealCode}.`,
     dealId: deal.dealCode,
     dealCode: deal.dealCode,
     actorUsername: actor.role === 'admin' ? null : actor.username,
   });
+}
+
+export async function submitReceiverPayoutAddress(deal: Deal, address: string, _actor: PublicUser): Promise<void> {
+  const clean = address.trim();
+  if (clean.length < 3) throw new Error('Please enter a valid wallet address.');
+  try {
+    await updateDoc(doc(db, 'deals', deal.dealCode), {
+      receiverPayoutAddress: clean,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    if (isPermissionErr(err)) handleFirestoreError(err, OperationType.WRITE, `deals/${deal.dealCode}`);
+    throw err;
+  }
 }
 
 export async function raiseDealDispute(deal: Deal, reason: string, actor: PublicUser): Promise<void> {
@@ -1975,6 +2046,16 @@ export async function updateTicketStatus(ticketId: string, status: TicketStatus)
   }
 }
 
+export async function deleteTicket(ticketId: string): Promise<void> {
+  try {
+    const ticketRef = doc(db, 'tickets', ticketId);
+    await deleteDoc(ticketRef);
+  } catch (err) {
+    if (isPermissionErr(err)) handleFirestoreError(err, OperationType.DELETE, `tickets/${ticketId}`);
+    throw err;
+  }
+}
+
 // ==================== NOTIFICATIONS ====================
 
 export function subscribeNotifications(
@@ -2064,7 +2145,7 @@ export async function fetchAdminOverview(): Promise<{
       })
       .filter((p) => p.status === 'pending');
 
-    const deals = dealsSnap.docs.map((d) => mapDealDoc(d.data() as Record<string, unknown>));
+    const deals = dealsSnap.docs.map((d) => mapDealDoc(d.data() as Record<string, unknown>, d.id));
     deals.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
     const payouts = payoutsSnap.docs.map((d) => mapPayoutDoc(d.data() as Record<string, unknown>));
@@ -2350,7 +2431,7 @@ export async function adminMarkDealFunded(
       userId: uid,
       type: 'deal_funded',
       title: 'Escrow Money Arrived',
-      body: `Funds (${amount} ${SUPPORTED_COINS[deal.coin].symbol}) confirmed as arrived on deal ${deal.dealCode}.`,
+      body: `Funds (${formatDealAmountDisplay(amount, deal.coin)}) confirmed as arrived on deal ${deal.dealCode}.`,
       dealId: deal.dealCode,
       dealCode: deal.dealCode,
       actorUsername: null,
@@ -2611,10 +2692,10 @@ export async function adminResolveDeal(
             : 'Escrow Funds Released',
       body:
         params.action === 'refund_to_buyer'
-          ? `${totalAmount} ${SUPPORTED_COINS[deal.coin].symbol} refunded to buyer wallet on deal ${deal.dealCode}.`
+          ? `${formatDealAmountDisplay(totalAmount, deal.coin)} refunded to buyer wallet on deal ${deal.dealCode}.`
           : params.action === 'split'
-            ? `Split settlement (${totalAmount} ${SUPPORTED_COINS[deal.coin].symbol}) completed on deal ${deal.dealCode}.`
-            : `${totalAmount} ${SUPPORTED_COINS[deal.coin].symbol} released to wallet on deal ${deal.dealCode}.`,
+            ? `Split settlement (${formatDealAmountDisplay(totalAmount, deal.coin)}) completed on deal ${deal.dealCode}.`
+            : `${formatDealAmountDisplay(totalAmount, deal.coin)} released to wallet on deal ${deal.dealCode}.`,
       dealId: deal.dealCode,
       dealCode: deal.dealCode,
       actorUsername: null,
@@ -2695,6 +2776,32 @@ export async function adminProcessPayout(
         : `Your payout ${payout.requestCode} was rejected and refunded to your wallet.`,
     actorUsername: adminUser.username,
   });
+}
+
+export async function adminDeleteDeal(dealId: string, dealCode?: string): Promise<void> {
+  const targetId = dealId || dealCode || '';
+  if (!targetId) {
+    throw new Error('Missing deal identifier.');
+  }
+  try {
+    try {
+      const msgsSnap = await getDocs(collection(db, 'deals', targetId, 'messages'));
+      if (!msgsSnap.empty) {
+        const batch = writeBatch(db);
+        msgsSnap.docs.forEach((m) => batch.delete(m.ref));
+        await batch.commit();
+      }
+    } catch {
+      // Best-effort cleanup of deal chat messages
+    }
+    await deleteDoc(doc(db, 'deals', targetId));
+    if (dealCode && dealCode !== targetId) {
+      await deleteDoc(doc(db, 'deals', dealCode)).catch(() => {});
+    }
+  } catch (err) {
+    if (isPermissionErr(err)) handleFirestoreError(err, OperationType.DELETE, `deals/${targetId}`);
+    throw err;
+  }
 }
 
 export { COIN_LIST };

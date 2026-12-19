@@ -14,7 +14,7 @@
 
   body {
     font-family: var(--font-sans);
-    background-color: #050605;
+    background-color: #050505;
     color: #F2F7F4;
   }
 
@@ -38,14 +38,14 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #060B08;
+  background: #080808;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1D3022;
+  background: #222222;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #2B4631;
+  background: #333333;
 }

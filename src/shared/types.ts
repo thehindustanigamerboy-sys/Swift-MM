@@ -80,6 +80,7 @@ export interface Deal {
   updatedAt: string;
   fundedAt: string | null;
   completedAt: string | null;
+  receiverPayoutAddress?: string | null;
 }
 
 export interface DealMessage {

@@ -18,19 +18,26 @@ import {
 } from 'lucide-react';
 import {
   adminCloseDeal,
+  adminDeleteDeal,
   adminDeletePendingCredit,
   adminMarkDealFunded,
   adminProcessPayout,
   adminResolveDeal,
   adminSetUserBalance,
   adminSetUserRole,
+  deleteTicket,
   fetchAdminOverview,
   isMainAdminUser,
   replyToTicket,
   subscribeTicketMessages,
   updateTicketStatus,
 } from '../lib/store';
-import { COIN_LIST, SUPPORTED_COINS, type CoinId } from '../shared/coins';
+import {
+  COIN_LIST,
+  SUPPORTED_COINS,
+  formatDealAmountDisplay,
+  type CoinId,
+} from '../shared/coins';
 import type {
   AdminStats,
   Deal,
@@ -74,6 +81,7 @@ export function AdminConsolePage({
     text: string;
   } | null>(null);
   const [armedAction, setArmedAction] = useState<string | null>(null);
+  const [deletingDealId, setDeletingDealId] = useState<string | null>(null);
 
   // Payout processing form state (no TXID required)
   const [selectedPayoutId, setSelectedPayoutId] = useState<string | null>(null);
@@ -85,6 +93,7 @@ export function AdminConsolePage({
   const [activeTicketId, setActiveTicketId] = useState<string | null>(null);
   const [ticketMessages, setTicketMessages] = useState<TicketMessage[]>([]);
   const [ticketReply, setTicketReply] = useState('');
+  const [ticketFeedback, setTicketFeedback] = useState<string | null>(null);
 
   const activeTicket = useMemo(
     () => tickets.find((t) => t.id === activeTicketId) ?? null,
@@ -206,6 +215,39 @@ export function AdminConsolePage({
     }
   };
 
+  const handleDeleteDeal = async (dealOrCode: Deal | string) => {
+    const dealCode = typeof dealOrCode === 'string' ? dealOrCode : dealOrCode.dealCode;
+    const dealId = typeof dealOrCode === 'string' ? dealOrCode : dealOrCode.id;
+    const armKey = `delete-${dealId}`;
+    if (armedAction !== armKey) {
+      setArmedAction(armKey);
+      setTimeout(() => setArmedAction((cur) => (cur === armKey ? null : cur)), 5000);
+      return;
+    }
+    setArmedAction(null);
+    setDealActionFeedback(null);
+    setDeletingDealId(dealId);
+    try {
+      await adminDeleteDeal(dealId, dealCode);
+      setDeals((prev) => prev.filter((item) => item.id !== dealId && item.dealCode !== dealCode));
+      await loadOverview();
+      setDealActionFeedback({
+        type: 'ok',
+        text: `Deal ${dealCode} deleted and volume deducted.`,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to delete deal.';
+      setDealActionFeedback({
+        type: 'err',
+        text: msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('insufficient')
+          ? 'Permission denied deleting deal. Publish the updated Firestore rules in Firebase Console and try again.'
+          : msg,
+      });
+    } finally {
+      setDeletingDealId(null);
+    }
+  };
+
   const handleProcessPayout = async (
     payout: PayoutRequest,
     action: 'approve' | 'reject'
@@ -236,6 +278,24 @@ export function AdminConsolePage({
   ) => {
     await updateTicketStatus(ticketId, status);
     await loadOverview();
+  };
+
+  const handleDeleteTicket = async (ticketId: string) => {
+    const armKey = `delete-ticket-${ticketId}`;
+    if (armedAction !== armKey) {
+      setArmedAction(armKey);
+      setTimeout(() => setArmedAction((cur) => (cur === armKey ? null : cur)), 5000);
+      return;
+    }
+    setArmedAction(null);
+    setTicketFeedback(null);
+    try {
+      await deleteTicket(ticketId);
+      setActiveTicketId(null);
+      await loadOverview();
+    } catch (err) {
+      setTicketFeedback(err instanceof Error ? err.message : 'Failed to delete ticket.');
+    }
   };
 
   const handleSetUserBalance = async (e: FormEvent) => {
@@ -375,11 +435,11 @@ export function AdminConsolePage({
   ];
 
   return (
-    <div className="min-h-screen bg-[#050605] text-[#F2F7F4] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#050505] text-[#F2F7F4] flex flex-col lg:flex-row">
       {/* Sidebar */}
-      <aside className="lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-[#162218] bg-[#070D0A] flex flex-col justify-between">
+      <aside className="lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-[#1A1A1A] bg-[#080808] flex flex-col justify-between">
         <div>
-          <div className="h-16 px-5 border-b border-[#162218] flex items-center justify-between">
+          <div className="h-16 px-5 border-b border-[#1A1A1A] flex items-center justify-between">
             <button
               type="button"
               onClick={onBackHome}
@@ -387,7 +447,7 @@ export function AdminConsolePage({
             >
               Swift MM
             </button>
-            <span className="px-2 py-0.5 rounded-full border border-[#1E3323] bg-[#060B08] text-[11px] font-mono text-[#76E875]">
+            <span className="px-2 py-0.5 rounded-full border border-[#242424] bg-[#0C0C0C] text-[11px] font-mono text-[#76E875]">
               {isMainAdmin ? 'Main Admin' : 'Deal Admin'}
             </span>
           </div>
@@ -407,7 +467,7 @@ export function AdminConsolePage({
                   className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
                       ? 'bg-[#76E875]/12 text-[#76E875] border border-[#76E875]/35'
-                      : 'text-[#8C9B8F] hover:text-white hover:bg-[#0D1812] border border-transparent'
+                      : 'text-[#8C9B8F] hover:text-white hover:bg-[#121212] border border-transparent'
                   }`}
                 >
                   <span className="flex items-center gap-3">
@@ -425,7 +485,7 @@ export function AdminConsolePage({
           </nav>
         </div>
 
-        <div className="hidden lg:block p-4 border-t border-[#162218] space-y-2.5">
+        <div className="hidden lg:block p-4 border-t border-[#1A1A1A] space-y-2.5">
           <div className="flex items-center gap-3">
             <UserAvatar username={admin.username} isAdmin size="sm" />
             <div className="min-w-0">
@@ -450,7 +510,7 @@ export function AdminConsolePage({
             <button
               type="button"
               onClick={onBackHome}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl border border-[#1D3022] text-xs text-[#8C9B8F] hover:text-white cursor-pointer"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl border border-[#242424] text-xs text-[#8C9B8F] hover:text-white cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Site
@@ -458,7 +518,7 @@ export function AdminConsolePage({
             <button
               type="button"
               onClick={onSignOut}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl border border-[#1D3022] text-xs text-[#8C9B8F] hover:text-red-300 cursor-pointer"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl border border-[#242424] text-xs text-[#8C9B8F] hover:text-red-300 cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
               Sign Out
@@ -469,7 +529,7 @@ export function AdminConsolePage({
 
       {/* Main Viewport */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-16 px-6 border-b border-[#162218] bg-[#070D0A] flex items-center justify-between">
+        <header className="h-16 px-6 border-b border-[#1A1A1A] bg-[#080808] flex items-center justify-between">
           <div className="text-sm font-medium text-[#8C9B8F]">
             Admin Console /{' '}
             <span className="text-white font-semibold">
@@ -518,31 +578,31 @@ export function AdminConsolePage({
               </div>
 
               <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-                <div className="rounded-2xl border border-[#1A291C] bg-[#0A120E] p-4">
+                <div className="rounded-2xl border border-[#1E1E1E] bg-[#0A0A0A] p-4">
                   <div className="text-xs text-[#8C9B8F]">Active Deals</div>
                   <div className="text-2xl font-bold text-white tabular-nums mt-1">
                     {stats.activeDeals}
                   </div>
                 </div>
-                <div className="rounded-2xl border border-amber-500/35 bg-[#151108] p-4">
+                <div className="rounded-2xl border border-amber-500/35 bg-[#120F08] p-4">
                   <div className="text-xs text-amber-300">Open Disputes</div>
                   <div className="text-2xl font-bold text-amber-200 tabular-nums mt-1">
                     {stats.disputedDeals}
                   </div>
                 </div>
-                <div className="rounded-2xl border border-[#76E875]/35 bg-[#0A120E] p-4">
+                <div className="rounded-2xl border border-[#76E875]/35 bg-[#0A0A0A] p-4">
                   <div className="text-xs text-[#76E875]">Pending Payouts</div>
                   <div className="text-2xl font-bold text-[#9BF39A] tabular-nums mt-1">
                     {stats.pendingPayouts}
                   </div>
                 </div>
-                <div className="rounded-2xl border border-[#1A291C] bg-[#0A120E] p-4">
+                <div className="rounded-2xl border border-[#1E1E1E] bg-[#0A0A0A] p-4">
                   <div className="text-xs text-[#8C9B8F]">Open Tickets</div>
                   <div className="text-2xl font-bold text-white tabular-nums mt-1">
                     {stats.openTickets}
                   </div>
                 </div>
-                <div className="rounded-2xl border border-[#1A291C] bg-[#0A120E] p-4">
+                <div className="rounded-2xl border border-[#1E1E1E] bg-[#0A0A0A] p-4">
                   <div className="text-xs text-[#8C9B8F]">Registered Users</div>
                   <div className="text-2xl font-bold text-white tabular-nums mt-1">
                     {stats.totalUsers}
@@ -558,7 +618,7 @@ export function AdminConsolePage({
                   {COIN_LIST.map((c) => (
                     <div
                       key={c.id}
-                      className="rounded-2xl border border-[#1A291C] bg-[#0A120E] p-4 flex items-center justify-between"
+                      className="rounded-2xl border border-[#1E1E1E] bg-[#0A0A0A] p-4 flex items-center justify-between"
                     >
                       <div className="flex items-center gap-3">
                         <CoinLogo coin={c.id} size={30} />
@@ -566,7 +626,7 @@ export function AdminConsolePage({
                           <div className="text-sm font-semibold text-white">
                             {c.name}
                           </div>
-                          <div className="text-xs text-[#6F8273]">{c.network}</div>
+                          <div className="text-xs text-[#737373]">{c.network}</div>
                         </div>
                       </div>
                       <div className="font-mono tabular-nums text-base font-bold text-[#76E875]">
@@ -602,7 +662,7 @@ export function AdminConsolePage({
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-1 p-1 rounded-xl bg-[#0A120E] border border-[#1A291C] overflow-x-auto">
+                    <div className="flex items-center gap-1 p-1 rounded-xl bg-[#0A0A0A] border border-[#1E1E1E] overflow-x-auto">
                       {[
                         { key: 'all', label: 'All' },
                         { key: 'disputed', label: 'Disputed' },
@@ -641,14 +701,14 @@ export function AdminConsolePage({
                   )}
 
                   {filteredDeals.length === 0 ? (
-                    <div className="rounded-2xl border border-[#1A291C] bg-[#0A120E] p-10 text-center text-sm text-[#8C9B8F]">
+                    <div className="rounded-2xl border border-[#1E1E1E] bg-[#0A0A0A] p-10 text-center text-sm text-[#8C9B8F]">
                       No deals match this filter.
                     </div>
                   ) : (
-                    <div className="rounded-2xl border border-[#1A291C] bg-[#0A120E] overflow-x-auto">
+                    <div className="rounded-2xl border border-[#1E1E1E] bg-[#0A0A0A] overflow-x-auto">
                       <table className="w-full text-left border-collapse">
                         <thead>
-                          <tr className="border-b border-[#1A291C] text-xs text-[#6F8273]">
+                          <tr className="border-b border-[#1E1E1E] text-xs text-[#737373]">
                             <th className="py-3 px-4 font-medium">Deal</th>
                             <th className="py-3 px-4 font-medium">Asset</th>
                             <th className="py-3 px-4 font-medium text-right">Amount</th>
@@ -657,11 +717,11 @@ export function AdminConsolePage({
                             <th className="py-3 px-4 font-medium text-right">Control</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#162218] text-sm">
+                        <tbody className="divide-y divide-[#1A1A1A] text-sm">
                           {filteredDeals.map((d) => {
                             const c = SUPPORTED_COINS[d.coin];
                             return (
-                              <tr key={d.id} className="hover:bg-[#0D1812]">
+                              <tr key={d.id} className="hover:bg-[#121212]">
                                 <td className="py-3.5 px-4">
                                   <div className="font-semibold text-white">
                                     {d.title}
@@ -679,7 +739,7 @@ export function AdminConsolePage({
                                   </div>
                                 </td>
                                 <td className="py-3.5 px-4 text-right font-mono tabular-nums text-white">
-                                  {d.amount} {c.symbol}
+                                  {formatDealAmountDisplay(d.amount, d.coin)}
                                 </td>
                                 <td className="py-3.5 px-4 text-xs text-[#8C9B8F]">
                                   B: {d.buyerUsername ? `@${d.buyerUsername}` : '—'}
@@ -758,6 +818,24 @@ export function AdminConsolePage({
                                     >
                                       Manage
                                     </button>
+                                    <button
+                                      type="button"
+                                      disabled={deletingDealId === d.id}
+                                      onClick={() => handleDeleteDeal(d)}
+                                      title="Delete Deal & Deduct Volume"
+                                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer disabled:opacity-50 ${
+                                        armedAction === `delete-${d.id}`
+                                          ? 'bg-red-500 text-white'
+                                          : 'border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20'
+                                      }`}
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                      {deletingDealId === d.id
+                                        ? 'Deleting...'
+                                        : armedAction === `delete-${d.id}`
+                                          ? 'Confirm Delete'
+                                          : 'Delete'}
+                                    </button>
                                   </div>
                                 </td>
                               </tr>
@@ -791,7 +869,7 @@ export function AdminConsolePage({
               )}
 
               {payouts.length === 0 ? (
-                <div className="rounded-2xl border border-[#1A291C] bg-[#0A120E] p-10 text-center text-sm text-[#8C9B8F]">
+                <div className="rounded-2xl border border-[#1E1E1E] bg-[#0A0A0A] p-10 text-center text-sm text-[#8C9B8F]">
                   No payout requests received yet.
                 </div>
               ) : (
@@ -802,7 +880,7 @@ export function AdminConsolePage({
                     return (
                       <div
                         key={p.id}
-                        className="rounded-2xl border border-[#1A291C] bg-[#0A120E] p-5 space-y-4"
+                        className="rounded-2xl border border-[#1E1E1E] bg-[#0A0A0A] p-5 space-y-4"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-4">
                           <div className="flex items-center gap-3.5">
@@ -819,7 +897,7 @@ export function AdminConsolePage({
                                   by @{p.username}
                                 </span>
                               </div>
-                              <div className="text-xs text-[#6F8273] mt-0.5">
+                              <div className="text-xs text-[#737373] mt-0.5">
                                 {c.network} · Requested {p.createdAt}
                               </div>
                             </div>
@@ -853,9 +931,9 @@ export function AdminConsolePage({
                           </div>
                         </div>
 
-                        <div className="rounded-xl bg-[#060B08] border border-[#1A291C] p-3 flex items-center justify-between gap-2">
+                        <div className="rounded-xl bg-[#080808] border border-[#1E1E1E] p-3 flex items-center justify-between gap-2">
                           <div>
-                            <div className="text-[11px] text-[#6F8273]">
+                            <div className="text-[11px] text-[#737373]">
                               Destination Address
                             </div>
                             <code className="text-xs font-mono text-[#76E875] break-all">
@@ -865,7 +943,7 @@ export function AdminConsolePage({
                           <button
                             type="button"
                             onClick={() => copyText(`p-${p.id}`, p.destinationAddress)}
-                            className="p-2 rounded hover:bg-[#132219] text-[#8C9B8F] hover:text-white shrink-0 cursor-pointer"
+                            className="p-2 rounded hover:bg-[#161616] text-[#8C9B8F] hover:text-white shrink-0 cursor-pointer"
                           >
                             {copiedId === `p-${p.id}` ? (
                               <Check className="w-4 h-4 text-[#76E875]" />
@@ -882,13 +960,13 @@ export function AdminConsolePage({
                         )}
 
                         {isEditing && p.status === 'pending' && (
-                          <div className="pt-2 border-t border-[#1A291C] space-y-3">
+                          <div className="pt-2 border-t border-[#1E1E1E] space-y-3">
                             <input
                               type="text"
                               value={payoutNote}
                               onChange={(e) => setPayoutNote(e.target.value)}
                               placeholder="Admin note (optional)..."
-                              className="w-full rounded-xl bg-[#060B08] border border-[#1D3022] px-3 py-2 text-xs text-white focus:outline-none focus:border-[#76E875]"
+                              className="w-full rounded-xl bg-[#080808] border border-[#242424] px-3 py-2 text-xs text-white focus:outline-none focus:border-[#76E875]"
                             />
                             <div className="flex flex-wrap items-center gap-3">
                               <button
@@ -927,7 +1005,7 @@ export function AdminConsolePage({
               </div>
 
               <div className="grid lg:grid-cols-12 gap-6">
-                <div className="lg:col-span-5 rounded-2xl border border-[#1A291C] bg-[#0A120E] divide-y divide-[#162218] overflow-hidden">
+                <div className="lg:col-span-5 rounded-2xl border border-[#1E1E1E] bg-[#0A0A0A] divide-y divide-[#1A1A1A] overflow-hidden">
                   {tickets.length === 0 ? (
                     <div className="p-8 text-center text-sm text-[#8C9B8F]">
                       No tickets submitted.
@@ -938,8 +1016,8 @@ export function AdminConsolePage({
                         key={t.id}
                         type="button"
                         onClick={() => setActiveTicketId(t.id)}
-                        className={`w-full text-left p-4 hover:bg-[#0D1812] cursor-pointer ${
-                          activeTicket?.id === t.id ? 'bg-[#102016]' : ''
+                        className={`w-full text-left p-4 hover:bg-[#121212] cursor-pointer ${
+                          activeTicket?.id === t.id ? 'bg-[#161616]' : ''
                         }`}
                       >
                         <div className="flex items-center justify-between text-xs">
@@ -953,7 +1031,7 @@ export function AdminConsolePage({
                         <div className="text-sm font-semibold text-white mt-1">
                           {t.subject}
                         </div>
-                        <div className="text-xs text-[#6F8273] mt-0.5">
+                        <div className="text-xs text-[#737373] mt-0.5">
                           {t.category.replace(/_/g, ' ')} · {t.priority}
                         </div>
                       </button>
@@ -961,10 +1039,10 @@ export function AdminConsolePage({
                   )}
                 </div>
 
-                <div className="lg:col-span-7 rounded-2xl border border-[#1A291C] bg-[#0A120E] flex flex-col min-h-[420px]">
+                <div className="lg:col-span-7 rounded-2xl border border-[#1E1E1E] bg-[#0A0A0A] flex flex-col min-h-[420px]">
                   {activeTicket ? (
                     <>
-                      <div className="p-4 border-b border-[#1A291C] flex flex-wrap items-center justify-between gap-3">
+                      <div className="p-4 border-b border-[#1E1E1E] flex flex-wrap items-center justify-between gap-3">
                         <div>
                           <div className="text-sm font-semibold text-white">
                             {activeTicket.subject}
@@ -973,22 +1051,42 @@ export function AdminConsolePage({
                             {activeTicket.ticketCode} · @{activeTicket.username}
                           </div>
                         </div>
-                        <select
-                          value={activeTicket.status}
-                          onChange={(e) =>
-                            handleUpdateTicketStatus(
-                              activeTicket.id,
-                              e.target.value as Ticket['status']
-                            )
-                          }
-                          className="rounded-xl bg-[#060B08] border border-[#1D3022] px-2.5 py-1.5 text-xs text-white"
-                        >
-                          <option value="open">Open</option>
-                          <option value="in_progress">In Progress</option>
-                          <option value="resolved">Resolved</option>
-                          <option value="closed">Closed</option>
-                        </select>
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={activeTicket.status}
+                            onChange={(e) =>
+                              handleUpdateTicketStatus(
+                                activeTicket.id,
+                                e.target.value as Ticket['status']
+                              )
+                            }
+                            className="rounded-xl bg-[#080808] border border-[#242424] px-2.5 py-1.5 text-xs text-white"
+                          >
+                            <option value="open">Open</option>
+                            <option value="in_progress">In Progress</option>
+                            <option value="resolved">Resolved</option>
+                            <option value="closed">Closed</option>
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteTicket(activeTicket.id)}
+                            title="Delete Ticket"
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${
+                              armedAction === `delete-ticket-${activeTicket.id}`
+                                ? 'bg-red-500 text-white'
+                                : 'bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500/20'
+                            }`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                            {armedAction === `delete-ticket-${activeTicket.id}` ? 'Confirm Delete' : 'Delete'}
+                          </button>
+                        </div>
                       </div>
+                      {ticketFeedback && (
+                        <div className="mx-4 mt-3 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+                          {ticketFeedback}
+                        </div>
+                      )}
                       <div className="flex-1 p-4 space-y-3 overflow-y-auto max-h-96">
                         {ticketMessages.map((m) => (
                           <div
@@ -996,10 +1094,10 @@ export function AdminConsolePage({
                             className={`rounded-xl border p-3 text-sm ${
                               m.senderRole === 'admin'
                                 ? 'bg-[#76E875]/10 border-[#76E875]/35 text-[#F2F7F4]'
-                                : 'bg-[#060B08] border-[#1A291C] text-[#D7E0DB]'
+                                : 'bg-[#080808] border-[#1E1E1E] text-[#D7E0DB]'
                             }`}
                           >
-                            <div className="text-xs text-[#6F8273] mb-1 font-mono">
+                            <div className="text-xs text-[#737373] mb-1 font-mono">
                               @{m.senderUsername} · {m.createdAt}
                             </div>
                             <p className="whitespace-pre-wrap">{m.body}</p>
@@ -1008,14 +1106,14 @@ export function AdminConsolePage({
                       </div>
                       <form
                         onSubmit={handleReplyTicket}
-                        className="p-3.5 border-t border-[#1A291C] flex items-center gap-2"
+                        className="p-3.5 border-t border-[#1E1E1E] flex items-center gap-2"
                       >
                         <input
                           type="text"
                           value={ticketReply}
                           onChange={(e) => setTicketReply(e.target.value)}
                           placeholder="Reply as Swift MM Admin..."
-                          className="flex-1 rounded-xl bg-[#060B08] border border-[#1D3022] px-3.5 py-2 text-sm text-white focus:outline-none focus:border-[#76E875]"
+                          className="flex-1 rounded-xl bg-[#080808] border border-[#242424] px-3.5 py-2 text-sm text-white focus:outline-none focus:border-[#76E875]"
                         />
                         <button
                           type="submit"
@@ -1026,7 +1124,7 @@ export function AdminConsolePage({
                       </form>
                     </>
                   ) : (
-                    <div className="flex-1 flex items-center justify-center p-8 text-sm text-[#6F8273]">
+                    <div className="flex-1 flex items-center justify-center p-8 text-sm text-[#737373]">
                       Select a ticket on the left to inspect and reply.
                     </div>
                   )}
@@ -1048,7 +1146,7 @@ export function AdminConsolePage({
               </div>
 
               {isMainAdmin && (
-                <div className="rounded-2xl border border-[#76E875]/30 bg-[#0A120E] p-5 space-y-3.5">
+                <div className="rounded-2xl border border-[#76E875]/30 bg-[#0A0A0A] p-5 space-y-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div className="text-sm font-semibold text-white flex items-center gap-2">
@@ -1059,7 +1157,7 @@ export function AdminConsolePage({
                         Grant Deal Admin access to any registered user so they can control deals, disputes, payouts, and tickets. Sub-admins cannot promote or demote admins.
                       </p>
                     </div>
-                    <span className="px-2.5 py-1 rounded-full border border-[#1E3323] bg-[#060B08] text-[11px] font-mono text-[#76E875]">
+                    <span className="px-2.5 py-1 rounded-full border border-[#242424] bg-[#080808] text-[11px] font-mono text-[#76E875]">
                       {users.filter((u) => u.role === 'admin').length} Admin(s)
                     </span>
                   </div>
@@ -1082,14 +1180,14 @@ export function AdminConsolePage({
                       value={roleUsername}
                       onChange={(e) => setRoleUsername(e.target.value)}
                       placeholder="@username to promote"
-                      className="flex-1 min-w-[200px] rounded-xl bg-[#060B08] border border-[#1D3022] px-3 py-2 text-xs font-mono text-white placeholder-[#5A6E5E] focus:outline-none focus:border-[#76E875]"
+                      className="flex-1 min-w-[200px] rounded-xl bg-[#080808] border border-[#242424] px-3 py-2 text-xs font-mono text-white placeholder-[#5A655D] focus:outline-none focus:border-[#76E875]"
                     />
                     <select
                       value=""
                       onChange={(e) => {
                         if (e.target.value) setRoleUsername(e.target.value);
                       }}
-                      className="rounded-xl bg-[#060B08] border border-[#1D3022] px-2.5 py-2 text-xs text-[#D1DBD5] focus:outline-none focus:border-[#76E875]"
+                      className="rounded-xl bg-[#080808] border border-[#242424] px-2.5 py-2 text-xs text-[#D1DBD5] focus:outline-none focus:border-[#76E875]"
                     >
                       <option value="">Pick user...</option>
                       {users
@@ -1115,7 +1213,7 @@ export function AdminConsolePage({
 
               <form
                 onSubmit={handleSetUserBalance}
-                className="rounded-2xl border border-[#1A291C] bg-[#0A120E] p-5 space-y-4"
+                className="rounded-2xl border border-[#1E1E1E] bg-[#0A0A0A] p-5 space-y-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="text-sm font-semibold text-white">
@@ -1128,14 +1226,14 @@ export function AdminConsolePage({
                       value={userPickerFilter}
                       onChange={(e) => setUserPickerFilter(e.target.value)}
                       placeholder="Filter registered users..."
-                      className="rounded-xl bg-[#060B08] border border-[#1D3022] px-2.5 py-1.5 text-xs text-white placeholder-[#5A6E5E] focus:outline-none focus:border-[#76E875]"
+                      className="rounded-xl bg-[#080808] border border-[#242424] px-2.5 py-1.5 text-xs text-white placeholder-[#5A655D] focus:outline-none focus:border-[#76E875]"
                     />
                     <select
                       value=""
                       onChange={(e) => {
                         if (e.target.value) setBalanceUsername(e.target.value);
                       }}
-                      className="rounded-xl bg-[#060B08] border border-[#1D3022] px-2.5 py-1.5 text-xs text-[#D1DBD5] focus:outline-none focus:border-[#76E875]"
+                      className="rounded-xl bg-[#080808] border border-[#242424] px-2.5 py-1.5 text-xs text-[#D1DBD5] focus:outline-none focus:border-[#76E875]"
                     >
                       <option value="">Pick registered user ({filteredUsersForPicker.length})</option>
                       {filteredUsersForPicker.map((u) => (
@@ -1166,12 +1264,12 @@ export function AdminConsolePage({
                     value={balanceUsername}
                     onChange={(e) => setBalanceUsername(e.target.value)}
                     placeholder="@username (e.g. btc)"
-                    className="rounded-xl bg-[#060B08] border border-[#1D3022] px-3 py-2 text-xs font-mono text-white placeholder-[#5A6E5E] focus:outline-none focus:border-[#76E875]"
+                    className="rounded-xl bg-[#080808] border border-[#242424] px-3 py-2 text-xs font-mono text-white placeholder-[#5A655D] focus:outline-none focus:border-[#76E875]"
                   />
                   <select
                     value={balanceCoin}
                     onChange={(e) => setBalanceCoin(e.target.value as CoinId)}
-                    className="rounded-xl bg-[#060B08] border border-[#1D3022] px-3 py-2 text-xs text-white focus:outline-none focus:border-[#76E875]"
+                    className="rounded-xl bg-[#080808] border border-[#242424] px-3 py-2 text-xs text-white focus:outline-none focus:border-[#76E875]"
                   >
                     {COIN_LIST.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -1187,7 +1285,7 @@ export function AdminConsolePage({
                     value={balanceAmount}
                     onChange={(e) => setBalanceAmount(e.target.value)}
                     placeholder="New balance (e.g. 1)"
-                    className="rounded-xl bg-[#060B08] border border-[#1D3022] px-3 py-2 text-xs font-mono text-white placeholder-[#5A6E5E] focus:outline-none focus:border-[#76E875]"
+                    className="rounded-xl bg-[#080808] border border-[#242424] px-3 py-2 text-xs font-mono text-white placeholder-[#5A655D] focus:outline-none focus:border-[#76E875]"
                   />
                   <button
                     type="submit"
@@ -1204,7 +1302,7 @@ export function AdminConsolePage({
                     value={balanceNote}
                     onChange={(e) => setBalanceNote(e.target.value)}
                     placeholder="Optional ledger note..."
-                    className="w-full rounded-xl bg-[#060B08] border border-[#1D3022] px-3 py-2 text-xs text-white placeholder-[#5A6E5E] focus:outline-none focus:border-[#76E875]"
+                    className="w-full rounded-xl bg-[#080808] border border-[#242424] px-3 py-2 text-xs text-white placeholder-[#5A655D] focus:outline-none focus:border-[#76E875]"
                   />
                   <label className="inline-flex items-center gap-2 text-xs text-[#8C9B8F] cursor-pointer select-none">
                     <input
@@ -1219,7 +1317,7 @@ export function AdminConsolePage({
               </form>
 
               {pendingCredits.length > 0 && (
-                <div className="rounded-2xl border border-[#1A291C] bg-[#0A120E] p-4 space-y-3">
+                <div className="rounded-2xl border border-[#1E1E1E] bg-[#0A0A0A] p-4 space-y-3">
                   <div className="flex items-center gap-2 text-xs font-semibold text-[#76E875]">
                     <Clock className="w-3.5 h-3.5" />
                     Pending Pre-Assigned Balances (Auto-credited on signup)
@@ -1230,13 +1328,13 @@ export function AdminConsolePage({
                       return (
                         <div
                           key={credit.id}
-                          className="rounded-xl border border-[#1A291C] bg-[#060B08] p-3 flex items-center justify-between gap-3"
+                          className="rounded-xl border border-[#1E1E1E] bg-[#080808] p-3 flex items-center justify-between gap-3"
                         >
                           <div className="min-w-0">
                             <div className="text-xs font-mono font-bold text-white truncate">
                               @{credit.usernameLower} · {credit.amount} {c.symbol}
                             </div>
-                            <div className="text-[11px] text-[#6F8273] truncate">
+                            <div className="text-[11px] text-[#737373] truncate">
                               {c.network}
                             </div>
                           </div>
@@ -1244,7 +1342,7 @@ export function AdminConsolePage({
                             type="button"
                             onClick={() => handleRemovePendingCredit(credit)}
                             title="Delete pending credit"
-                            className="p-1.5 rounded hover:bg-[#132219] text-[#6F8273] hover:text-red-300 cursor-pointer shrink-0"
+                            className="p-1.5 rounded hover:bg-[#161616] text-[#737373] hover:text-red-300 cursor-pointer shrink-0"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1255,10 +1353,10 @@ export function AdminConsolePage({
                 </div>
               )}
 
-              <div className="rounded-2xl border border-[#1A291C] bg-[#0A120E] overflow-x-auto">
+              <div className="rounded-2xl border border-[#1E1E1E] bg-[#0A0A0A] overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-[#1A291C] text-xs text-[#6F8273]">
+                    <tr className="border-b border-[#1E1E1E] text-xs text-[#737373]">
                       <th className="py-3 px-4 font-medium">User</th>
                       <th className="py-3 px-4 font-medium">Email</th>
                       <th className="py-3 px-4 font-medium">Role</th>
@@ -1267,12 +1365,12 @@ export function AdminConsolePage({
                       <th className="py-3 px-4 font-medium text-right">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#162218] text-sm">
+                  <tbody className="divide-y divide-[#1A1A1A] text-sm">
                     {users.length === 0 ? (
                       <tr>
                         <td
                           colSpan={6}
-                          className="py-8 text-center text-xs text-[#6F8273]"
+                          className="py-8 text-center text-xs text-[#737373]"
                         >
                           No users registered yet.
                         </td>
@@ -1283,7 +1381,7 @@ export function AdminConsolePage({
                           (c) => (u.balances?.[c.id] ?? 0) > 0
                         );
                         return (
-                          <tr key={u.id} className="hover:bg-[#0D1812]">
+                          <tr key={u.id} className="hover:bg-[#121212]">
                             <td className="py-3 px-4">
                               <div className="flex items-center gap-3">
                                 <UserAvatar
@@ -1320,13 +1418,13 @@ export function AdminConsolePage({
                             </td>
                             <td className="py-3 px-4 text-xs font-mono text-[#D1DBD5] tabular-nums">
                               {nonZero.length === 0 ? (
-                                <span className="text-[#6F8273]">0.00</span>
+                                <span className="text-[#737373]">0.00</span>
                               ) : (
                                 <div className="flex flex-wrap gap-1.5">
                                   {nonZero.map((c) => (
                                     <span
                                       key={c.id}
-                                      className="px-2 py-0.5 rounded-md border border-[#1E3323] bg-[#060B08] text-[11px] text-[#76E875]"
+                                      className="px-2 py-0.5 rounded-md border border-[#242424] bg-[#080808] text-[11px] text-[#76E875]"
                                     >
                                       {u.balances?.[c.id]} {c.symbol}
                                     </span>
@@ -1334,7 +1432,7 @@ export function AdminConsolePage({
                                 </div>
                               )}
                             </td>
-                            <td className="py-3 px-4 text-xs font-mono text-[#6F8273]">
+                            <td className="py-3 px-4 text-xs font-mono text-[#737373]">
                               {u.createdAt}
                             </td>
                             <td className="py-3 px-4 text-right">

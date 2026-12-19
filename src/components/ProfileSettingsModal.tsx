@@ -6,7 +6,7 @@ import {
 } from 'firebase/auth';
 import { Bell, Link2, LogOut, Shield, User, X } from 'lucide-react';
 import { auth } from '../lib/firebase';
-import { updateUserProfile } from '../lib/store';
+import { isReservedShortUsername, updateUserProfile } from '../lib/store';
 import type { Deal, PublicUser } from '../shared/types';
 import { DiscordIcon, DISCORD_INVITE_URL } from './SwiftBrand';
 import { UserAvatar } from './UserAvatar';
@@ -185,11 +185,11 @@ export function ProfileSettingsModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[520px] rounded-xl border border-[#1E241E] bg-[#0B0D0B] shadow-2xl overflow-hidden text-[#F2F7F4]"
+        className="w-full max-w-[520px] rounded-xl border border-[#242424] bg-[#0A0A0A] shadow-2xl overflow-hidden text-[#F2F7F4]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Modal Header Tabs */}
-        <div className="px-4 pt-2 border-b border-[#181D18] flex items-center justify-between bg-[#080A08]">
+        <div className="px-4 pt-2 border-b border-[#1E1E1E] flex items-center justify-between bg-[#080808]">
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -199,7 +199,7 @@ export function ProfileSettingsModal({
               }}
               className={`px-4 py-2 text-xs font-semibold rounded-t-md border-b-2 transition-colors cursor-pointer ${
                 topTab === 'profile'
-                  ? 'border-[#7CEB7E] bg-[#101310] text-white'
+                  ? 'border-[#7CEB7E] bg-[#121212] text-white'
                   : 'border-transparent text-[#8C968E] hover:text-white'
               }`}
             >
@@ -213,7 +213,7 @@ export function ProfileSettingsModal({
               }}
               className={`px-4 py-2 text-xs font-semibold rounded-t-md border-b-2 transition-colors cursor-pointer ${
                 topTab === 'settings'
-                  ? 'border-[#7CEB7E] bg-[#101310] text-white'
+                  ? 'border-[#7CEB7E] bg-[#121212] text-white'
                   : 'border-transparent text-[#8C968E] hover:text-white'
               }`}
             >
@@ -224,7 +224,7 @@ export function ProfileSettingsModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-md text-[#8C968E] hover:text-white hover:bg-[#141914] cursor-pointer"
+            className="p-1.5 rounded-md text-[#8C968E] hover:text-white hover:bg-[#161616] cursor-pointer"
             aria-label="Close modal"
           >
             <X className="w-4 h-4" />
@@ -242,7 +242,7 @@ export function ProfileSettingsModal({
                     avatarUrl={user.avatarUrl}
                     size="lg"
                   />
-                  <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#7CEB7E] ring-2 ring-[#0B0D0B]" />
+                  <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#7CEB7E] ring-2 ring-[#0A0A0A]" />
                 </div>
                 <div>
                   <div className="text-base font-bold text-white">
@@ -251,7 +251,7 @@ export function ProfileSettingsModal({
                   <div className="text-[11px] font-mono text-[#8C968E] flex items-center gap-1 mt-0.5">
                     <span>@{user.username}</span>
                   </div>
-                  <div className="text-[11px] text-[#6E7870] mt-0.5">
+                  <div className="text-[11px] text-[#737373] mt-0.5">
                     Member since {memberSince}
                   </div>
                 </div>
@@ -260,7 +260,7 @@ export function ProfileSettingsModal({
               <button
                 type="button"
                 onClick={onSignOut}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#1E241E] bg-[#070907] text-[11px] text-[#A5AEA7] hover:text-red-300 hover:border-red-500/40 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#242424] bg-[#080808] text-[11px] text-[#A5AEA7] hover:text-red-300 hover:border-red-500/40 cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 Sign Out
@@ -269,7 +269,7 @@ export function ProfileSettingsModal({
 
             <div className="space-y-2.5">
               <div className="grid grid-cols-3 gap-2.5">
-                <div className="rounded-lg border border-[#181D18] bg-[#101310] p-3 text-center">
+                <div className="rounded-lg border border-[#1E1E1E] bg-[#101010] p-3 text-center">
                   <div className="text-[10px] font-medium text-[#7E8980] uppercase tracking-wider">
                     TOTAL DEALS
                   </div>
@@ -277,7 +277,7 @@ export function ProfileSettingsModal({
                     {totalDeals}
                   </div>
                 </div>
-                <div className="rounded-lg border border-[#181D18] bg-[#101310] p-3 text-center">
+                <div className="rounded-lg border border-[#1E1E1E] bg-[#101010] p-3 text-center">
                   <div className="text-[10px] font-medium text-[#7E8980] uppercase tracking-wider">
                     VOLUME (COIN)
                   </div>
@@ -285,7 +285,7 @@ export function ProfileSettingsModal({
                     {formatNum(totalAmount)}
                   </div>
                 </div>
-                <div className="rounded-lg border border-[#181D18] bg-[#101310] p-3 text-center">
+                <div className="rounded-lg border border-[#1E1E1E] bg-[#101010] p-3 text-center">
                   <div className="text-[10px] font-medium text-[#7E8980] uppercase tracking-wider">
                     LARGEST DEAL
                   </div>
@@ -296,7 +296,7 @@ export function ProfileSettingsModal({
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
-                <div className="rounded-lg border border-[#181D18] bg-[#101310] p-3 text-center">
+                <div className="rounded-lg border border-[#1E1E1E] bg-[#101010] p-3 text-center">
                   <div className="text-[10px] font-medium text-[#7E8980] uppercase tracking-wider">
                     DEALS SENT
                   </div>
@@ -304,7 +304,7 @@ export function ProfileSettingsModal({
                     {sentDeals.length}
                   </div>
                 </div>
-                <div className="rounded-lg border border-[#181D18] bg-[#101310] p-3 text-center">
+                <div className="rounded-lg border border-[#1E1E1E] bg-[#101010] p-3 text-center">
                   <div className="text-[10px] font-medium text-[#7E8980] uppercase tracking-wider">
                     VOLUME SENT
                   </div>
@@ -315,7 +315,7 @@ export function ProfileSettingsModal({
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
-                <div className="rounded-lg border border-[#181D18] bg-[#101310] p-3 text-center">
+                <div className="rounded-lg border border-[#1E1E1E] bg-[#101010] p-3 text-center">
                   <div className="text-[10px] font-medium text-[#7E8980] uppercase tracking-wider">
                     DEALS RECEIVED
                   </div>
@@ -323,7 +323,7 @@ export function ProfileSettingsModal({
                     {receivedDeals.length}
                   </div>
                 </div>
-                <div className="rounded-lg border border-[#181D18] bg-[#101310] p-3 text-center">
+                <div className="rounded-lg border border-[#1E1E1E] bg-[#101010] p-3 text-center">
                   <div className="text-[10px] font-medium text-[#7E8980] uppercase tracking-wider">
                     VOLUME RECEIVED
                   </div>
@@ -334,7 +334,7 @@ export function ProfileSettingsModal({
               </div>
             </div>
 
-            <div className="rounded-lg border border-[#181D18] bg-[#101310] p-3.5 space-y-2">
+            <div className="rounded-lg border border-[#1E1E1E] bg-[#101010] p-3.5 space-y-2">
               <div className="flex items-center justify-between text-[11px]">
                 <span className="font-semibold text-white uppercase tracking-wider">
                   COMPLETION RATE
@@ -343,13 +343,13 @@ export function ProfileSettingsModal({
                   {completionRate}%
                 </span>
               </div>
-              <div className="h-1.5 rounded-full bg-[#19201A] overflow-hidden">
+              <div className="h-1.5 rounded-full bg-[#1E1E1E] overflow-hidden">
                 <div
                   className="h-full bg-[#7CEB7E] rounded-full transition-all"
                   style={{ width: `${completionRate}%` }}
                 />
               </div>
-              <div className="flex items-center justify-between text-[11px] text-[#6E7870] tabular-nums">
+              <div className="flex items-center justify-between text-[11px] text-[#737373] tabular-nums">
                 <span>{totalDeals} completed</span>
                 <span>{cancelledOrRefunded} cancelled</span>
               </div>
@@ -361,7 +361,7 @@ export function ProfileSettingsModal({
         {topTab === 'settings' && (
           <div className="flex flex-col">
             <div className="flex min-h-[360px]">
-              <div className="w-36 shrink-0 border-r border-[#181D18] bg-[#080A08] p-2.5 flex flex-col justify-between">
+              <div className="w-36 shrink-0 border-r border-[#1E1E1E] bg-[#080808] p-2.5 flex flex-col justify-between">
                 <div className="space-y-1">
                   <button
                     type="button"
@@ -371,8 +371,8 @@ export function ProfileSettingsModal({
                     }}
                     className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                       settingsSection === 'profile'
-                        ? 'bg-[#141B14] text-white'
-                        : 'text-[#8C968E] hover:text-white hover:bg-[#101410]'
+                        ? 'bg-[#181818] text-white'
+                        : 'text-[#8C968E] hover:text-white hover:bg-[#121212]'
                     }`}
                   >
                     <User className="w-3.5 h-3.5 text-[#7CEB7E]" />
@@ -386,8 +386,8 @@ export function ProfileSettingsModal({
                     }}
                     className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                       settingsSection === 'security'
-                        ? 'bg-[#141B14] text-white'
-                        : 'text-[#8C968E] hover:text-white hover:bg-[#101410]'
+                        ? 'bg-[#181818] text-white'
+                        : 'text-[#8C968E] hover:text-white hover:bg-[#121212]'
                     }`}
                   >
                     <Shield className="w-3.5 h-3.5 text-[#7CEB7E]" />
@@ -401,8 +401,8 @@ export function ProfileSettingsModal({
                     }}
                     className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                       settingsSection === 'notifications'
-                        ? 'bg-[#141B14] text-white'
-                        : 'text-[#8C968E] hover:text-white hover:bg-[#101410]'
+                        ? 'bg-[#181818] text-white'
+                        : 'text-[#8C968E] hover:text-white hover:bg-[#121212]'
                     }`}
                   >
                     <Bell className="w-3.5 h-3.5 text-[#7CEB7E]" />
@@ -416,8 +416,8 @@ export function ProfileSettingsModal({
                     }}
                     className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-md text-xs font-medium transition-colors cursor-pointer text-left ${
                       settingsSection === 'linked'
-                        ? 'bg-[#141B14] text-white'
-                        : 'text-[#8C968E] hover:text-white hover:bg-[#101410]'
+                        ? 'bg-[#181818] text-white'
+                        : 'text-[#8C968E] hover:text-white hover:bg-[#121212]'
                     }`}
                   >
                     <Link2 className="w-3.5 h-3.5 text-[#7CEB7E] shrink-0" />
@@ -441,7 +441,7 @@ export function ProfileSettingsModal({
 
               {settingsSection === 'profile' && (
                 <form onSubmit={handleSaveProfile} className="space-y-4">
-                  <div className="text-sm font-semibold text-white pb-2 border-b border-[#181D18]">
+                  <div className="text-sm font-semibold text-white pb-2 border-b border-[#1E1E1E]">
                     Profile
                   </div>
 
@@ -453,7 +453,7 @@ export function ProfileSettingsModal({
                         size="md"
                       />
                     </div>
-                    <label className="flex-1 py-2 px-3 rounded-md border border-[#1E251F] bg-[#070907] hover:border-[#7CEB7E]/60 text-xs font-semibold text-white text-center cursor-pointer transition-colors">
+                    <label className="flex-1 py-2 px-3 rounded-md border border-[#242424] bg-[#080808] hover:border-[#7CEB7E]/60 text-xs font-semibold text-white text-center cursor-pointer transition-colors">
                       Upload photo
                       <input
                         type="file"
@@ -466,7 +466,7 @@ export function ProfileSettingsModal({
                       <button
                         type="button"
                         onClick={() => setAvatarPreview(null)}
-                        className="px-2.5 py-2 rounded-md border border-[#1E251F] text-[11px] text-[#8C968E] hover:text-red-300 cursor-pointer"
+                        className="px-2.5 py-2 rounded-md border border-[#242424] text-[11px] text-[#8C968E] hover:text-red-300 cursor-pointer"
                       >
                         Remove
                       </button>
@@ -482,8 +482,15 @@ export function ProfileSettingsModal({
                       required
                       value={editUsername}
                       onChange={(e) => setEditUsername(e.target.value)}
-                      className="w-full rounded-md bg-[#070907] border border-[#1E251F] px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#7CEB7E]"
+                      className="w-full rounded-md bg-[#080808] border border-[#242424] px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#7CEB7E]"
                     />
+                    {editUsername.trim().replace(/^@/, '').toLowerCase() !== user.username.toLowerCase() &&
+                      isReservedShortUsername(editUsername) &&
+                      /^[a-zA-Z0-9_]+$/.test(editUsername.trim().replace(/^@/, '')) && (
+                        <p className="text-[11px] text-red-300 mt-1">
+                          @{editUsername.trim().replace(/^@/, '')} is already taken.
+                        </p>
+                      )}
                   </div>
 
                   <div>
@@ -494,7 +501,7 @@ export function ProfileSettingsModal({
                       type="text"
                       readOnly
                       value={user.email}
-                      className="w-full rounded-md bg-[#070907] border border-[#181D18] px-3 py-2 text-xs text-[#6E7870] cursor-not-allowed"
+                      className="w-full rounded-md bg-[#080808] border border-[#1E1E1E] px-3 py-2 text-xs text-[#737373] cursor-not-allowed"
                     />
                   </div>
 
@@ -511,7 +518,7 @@ export function ProfileSettingsModal({
               {settingsSection === 'security' && (
                 hasPasswordProvider ? (
                   <form onSubmit={handleChangePassword} className="space-y-3.5">
-                    <div className="text-sm font-semibold text-white pb-2 border-b border-[#181D18]">
+                    <div className="text-sm font-semibold text-white pb-2 border-b border-[#1E1E1E]">
                       Security
                     </div>
                     <div className="text-[11px] font-semibold text-[#8C968E] uppercase tracking-wider">
@@ -527,7 +534,7 @@ export function ProfileSettingsModal({
                         value={currentPassword}
                         onChange={(e) => setCurrentPassword(e.target.value)}
                         placeholder="Enter current password"
-                        className="w-full rounded-md bg-[#070907] border border-[#1E251F] px-3 py-2 text-xs text-white placeholder-[#566158] focus:outline-none focus:border-[#7CEB7E]"
+                        className="w-full rounded-md bg-[#080808] border border-[#242424] px-3 py-2 text-xs text-white placeholder-[#5A655D] focus:outline-none focus:border-[#7CEB7E]"
                       />
                     </div>
                     <div>
@@ -541,7 +548,7 @@ export function ProfileSettingsModal({
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         placeholder="Enter new password"
-                        className="w-full rounded-md bg-[#070907] border border-[#1E251F] px-3 py-2 text-xs text-white placeholder-[#566158] focus:outline-none focus:border-[#7CEB7E]"
+                        className="w-full rounded-md bg-[#080808] border border-[#242424] px-3 py-2 text-xs text-white placeholder-[#5A655D] focus:outline-none focus:border-[#7CEB7E]"
                       />
                     </div>
                     <div>
@@ -555,7 +562,7 @@ export function ProfileSettingsModal({
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Repeat new password"
-                        className="w-full rounded-md bg-[#070907] border border-[#1E251F] px-3 py-2 text-xs text-white placeholder-[#566158] focus:outline-none focus:border-[#7CEB7E]"
+                        className="w-full rounded-md bg-[#080808] border border-[#242424] px-3 py-2 text-xs text-white placeholder-[#5A655D] focus:outline-none focus:border-[#7CEB7E]"
                       />
                     </div>
                     <button
@@ -568,10 +575,10 @@ export function ProfileSettingsModal({
                   </form>
                 ) : (
                   <div className="space-y-3">
-                    <div className="text-sm font-semibold text-white pb-2 border-b border-[#181D18]">
+                    <div className="text-sm font-semibold text-white pb-2 border-b border-[#1E1E1E]">
                       Security
                     </div>
-                    <div className="rounded-lg border border-[#181D18] bg-[#070907] p-3.5 text-xs text-[#A5AEA7] leading-relaxed">
+                    <div className="rounded-lg border border-[#1E1E1E] bg-[#080808] p-3.5 text-xs text-[#A5AEA7] leading-relaxed">
                       Your SWIFT account is signed in via Google ({user.email}). Manage your password and 2-step verification inside your Google Account settings.
                     </div>
                   </div>
@@ -580,7 +587,7 @@ export function ProfileSettingsModal({
 
               {settingsSection === 'notifications' && (
                 <div className="space-y-4">
-                  <div className="text-sm font-semibold text-white pb-2 border-b border-[#181D18]">
+                  <div className="text-sm font-semibold text-white pb-2 border-b border-[#1E1E1E]">
                     Notifications
                   </div>
 
@@ -604,7 +611,7 @@ export function ProfileSettingsModal({
                         })
                       }
                       className={`w-10 h-5.5 rounded-full p-0.5 transition-colors shrink-0 cursor-pointer ${
-                        prefs.soundNotifications ? 'bg-[#7CEB7E]' : 'bg-[#1D241E]'
+                        prefs.soundNotifications ? 'bg-[#7CEB7E]' : 'bg-[#242424]'
                       }`}
                     >
                       <span
@@ -617,7 +624,7 @@ export function ProfileSettingsModal({
                     </button>
                   </div>
 
-                  <div className="flex items-start justify-between gap-4 pt-3 border-t border-[#181D18]">
+                  <div className="flex items-start justify-between gap-4 pt-3 border-t border-[#1E1E1E]">
                     <div>
                       <div className="text-xs font-semibold text-white">
                         Confirm two-step
@@ -637,7 +644,7 @@ export function ProfileSettingsModal({
                         })
                       }
                       className={`w-10 h-5.5 rounded-full p-0.5 transition-colors shrink-0 cursor-pointer ${
-                        prefs.confirmTwoStep ? 'bg-[#7CEB7E]' : 'bg-[#1D241E]'
+                        prefs.confirmTwoStep ? 'bg-[#7CEB7E]' : 'bg-[#242424]'
                       }`}
                     >
                       <span
@@ -654,16 +661,16 @@ export function ProfileSettingsModal({
 
               {settingsSection === 'linked' && (
                 <div className="space-y-4">
-                  <div className="text-sm font-semibold text-white pb-2 border-b border-[#181D18]">
+                  <div className="text-sm font-semibold text-white pb-2 border-b border-[#1E1E1E]">
                     Linked Accounts
                   </div>
 
-                  <div className="rounded-lg border border-[#181D18] bg-[#070907] p-3.5 space-y-1">
+                  <div className="rounded-lg border border-[#1E1E1E] bg-[#080808] p-3.5 space-y-1">
                     <div className="text-[11px] text-[#7E8980]">Primary Email</div>
                     <div className="text-xs font-medium text-white">{user.email}</div>
                   </div>
 
-                  <div className="rounded-lg border border-[#181D18] bg-[#070907] p-3.5 flex items-center justify-between gap-3">
+                  <div className="rounded-lg border border-[#1E1E1E] bg-[#080808] p-3.5 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5">
                       <span className="w-8 h-8 rounded-lg bg-[#5865F2]/20 text-[#7289DA] flex items-center justify-center shrink-0">
                         <DiscordIcon size={16} />
@@ -681,7 +688,7 @@ export function ProfileSettingsModal({
                       href={DISCORD_INVITE_URL}
                       target="_blank"
                       rel="noreferrer"
-                      className="px-3 py-1.5 rounded-md bg-[#141B14] border border-[#222E23] text-[11px] font-semibold text-[#7CEB7E] hover:border-[#7CEB7E]/60"
+                      className="px-3 py-1.5 rounded-md bg-[#141414] border border-[#242424] text-[11px] font-semibold text-[#7CEB7E] hover:border-[#7CEB7E]/60"
                     >
                       Open
                     </a>
@@ -691,7 +698,7 @@ export function ProfileSettingsModal({
               </div>
             </div>
 
-            <div className="px-5 py-3 border-t border-[#181D18] bg-[#080A08] flex items-center justify-between gap-3">
+            <div className="px-5 py-3 border-t border-[#1E1E1E] bg-[#080808] flex items-center justify-between gap-3">
               <div className="text-[11px] text-[#7E8980] truncate">
                 Signed in as <span className="font-mono text-white">@{user.username}</span>
               </div>

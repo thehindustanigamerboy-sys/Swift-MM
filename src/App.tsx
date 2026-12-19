@@ -202,7 +202,7 @@ export default function App() {
       window.location.pathname === '/auth')
   ) {
     return (
-      <div className="min-h-screen bg-[#050605] text-[#F2F7F4] flex items-center justify-center text-xs text-[#8C9B8F]">
+      <div className="min-h-screen bg-[#050505] text-[#F2F7F4] flex items-center justify-center text-xs text-[#8C9B8F]">
         Restoring Swift MM cloud session...
       </div>
     );

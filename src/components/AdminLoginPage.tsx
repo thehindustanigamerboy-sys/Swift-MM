@@ -198,7 +198,7 @@ export function AdminLoginPage({
     firebaseUser && currentProfile && currentProfile.role !== 'admin';
 
   return (
-    <div className="min-h-screen bg-[#050605] text-[#F2F7F4] flex flex-col justify-between p-6">
+    <div className="min-h-screen bg-[#050505] text-[#F2F7F4] flex flex-col justify-between p-6">
       <div className="max-w-5xl w-full mx-auto flex items-center justify-between">
         <button
           type="button"
@@ -214,7 +214,7 @@ export function AdminLoginPage({
       </div>
 
       <div className="w-full max-w-md mx-auto my-10">
-        <div className="rounded-2xl border border-[#1E3323] bg-[#0A120E] p-7 space-y-6 shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
+        <div className="rounded-2xl border border-[#1E1E1E] bg-[#0A0A0A] p-7 space-y-6 shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-[#76E875]/10 border border-[#76E875]/35 flex items-center justify-center text-[#76E875]">
               <ShieldCheck className="w-5 h-5" />
@@ -242,7 +242,7 @@ export function AdminLoginPage({
 
           {firebaseUser && needsEmailVerification ? (
             <div className="space-y-3">
-              <div className="rounded-xl border border-[#1A291C] bg-[#060B08] p-3.5 text-xs text-[#A7B8AC]">
+              <div className="rounded-xl border border-[#1E1E1E] bg-[#080808] p-3.5 text-xs text-[#A7B8AC]">
                 Verify <strong>{firebaseUser.email}</strong> via the link sent to your inbox, then continue.
               </div>
               <button
@@ -275,7 +275,7 @@ export function AdminLoginPage({
             </div>
           ) : firebaseUser && needsUsernameClaim ? (
             <form onSubmit={handleClaimAdminUsername} className="space-y-4">
-              <div className="rounded-xl border border-[#76E875]/35 bg-[#060B08] p-3 text-xs text-[#9BF39A] flex items-center gap-2">
+              <div className="rounded-xl border border-[#76E875]/35 bg-[#080808] p-3 text-xs text-[#9BF39A] flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 shrink-0 text-[#76E875]" />
                 <span>
                   Authenticated as {firebaseUser.email}
@@ -292,7 +292,7 @@ export function AdminLoginPage({
                   value={adminUsername}
                   onChange={(e) => setAdminUsername(e.target.value)}
                   placeholder="admin"
-                  className="w-full rounded-xl bg-[#060B08] border border-[#1D3022] px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-[#76E875]"
+                  className="w-full rounded-xl bg-[#080808] border border-[#242424] px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-[#76E875]"
                 />
               </div>
               <button
@@ -352,7 +352,7 @@ export function AdminLoginPage({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="admin@domain.com"
-                    className="w-full rounded-xl bg-[#060B08] border border-[#1D3022] px-3.5 py-2.5 text-sm text-white placeholder-[#5A6E5E] focus:outline-none focus:border-[#76E875]"
+                    className="w-full rounded-xl bg-[#080808] border border-[#242424] px-3.5 py-2.5 text-sm text-white placeholder-[#5A655D] focus:outline-none focus:border-[#76E875]"
                   />
                   <button
                     type="submit"
@@ -381,7 +381,7 @@ export function AdminLoginPage({
                   >
                     {loading ? 'Verifying...' : 'Verify OTP & Send Reset Link'}
                   </button>
-                  <div className="flex items-center justify-between text-xs text-[#6F8273]">
+                  <div className="flex items-center justify-between text-xs text-[#737373]">
                     <span className="font-mono tabular-nums">
                       {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : ''}
                     </span>
@@ -424,7 +424,7 @@ export function AdminLoginPage({
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="admin@domain.com"
-                    className="w-full rounded-xl bg-[#060B08] border border-[#1D3022] px-3.5 py-2.5 text-sm text-white placeholder-[#5A6E5E] focus:outline-none focus:border-[#76E875]"
+                    className="w-full rounded-xl bg-[#080808] border border-[#242424] px-3.5 py-2.5 text-sm text-white placeholder-[#5A655D] focus:outline-none focus:border-[#76E875]"
                   />
                 </div>
 
@@ -452,7 +452,7 @@ export function AdminLoginPage({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full rounded-xl bg-[#060B08] border border-[#1D3022] px-3.5 py-2.5 text-sm text-white placeholder-[#5A6E5E] focus:outline-none focus:border-[#76E875]"
+                    className="w-full rounded-xl bg-[#080808] border border-[#242424] px-3.5 py-2.5 text-sm text-white placeholder-[#5A655D] focus:outline-none focus:border-[#76E875]"
                   />
                 </div>
 
@@ -466,11 +466,11 @@ export function AdminLoginPage({
               </form>
 
               <div className="relative flex items-center">
-                <div className="flex-1 border-t border-[#1A291C]" />
-                <span className="px-3 text-[11px] text-[#6F8273]">
+                <div className="flex-1 border-t border-[#1E1E1E]" />
+                <span className="px-3 text-[11px] text-[#737373]">
                   or continue with Google
                 </span>
-                <div className="flex-1 border-t border-[#1A291C]" />
+                <div className="flex-1 border-t border-[#1E1E1E]" />
               </div>
 
               <button

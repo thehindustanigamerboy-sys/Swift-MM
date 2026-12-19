@@ -18,7 +18,7 @@ export function TermsOfServiceContent() {
       </p>
 
       {/* Section 1 */}
-      <div className="rounded-xl border border-[#181E19] bg-[#0E120F] p-4 sm:p-5 space-y-3">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0D0D0D] p-4 sm:p-5 space-y-3">
         <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
           <span className="w-5 h-5 rounded-md bg-[#7CEB7E]/15 border border-[#7CEB7E]/40 text-[#7CEB7E] flex items-center justify-center text-xs font-mono">
             1
@@ -45,7 +45,7 @@ export function TermsOfServiceContent() {
       </div>
 
       {/* Section 2 */}
-      <div className="rounded-xl border border-[#181E19] bg-[#0E120F] p-4 sm:p-5 space-y-3">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0D0D0D] p-4 sm:p-5 space-y-3">
         <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
           <span className="w-5 h-5 rounded-md bg-[#7CEB7E]/15 border border-[#7CEB7E]/40 text-[#7CEB7E] flex items-center justify-center text-xs font-mono">
             2
@@ -73,7 +73,7 @@ export function TermsOfServiceContent() {
       </div>
 
       {/* Section 3 */}
-      <div className="rounded-xl border border-[#181E19] bg-[#0E120F] p-4 sm:p-5 space-y-3">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0D0D0D] p-4 sm:p-5 space-y-3">
         <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
           <span className="w-5 h-5 rounded-md bg-[#7CEB7E]/15 border border-[#7CEB7E]/40 text-[#7CEB7E] flex items-center justify-center text-xs font-mono">
             3
@@ -98,7 +98,7 @@ export function TermsOfServiceContent() {
       </div>
 
       {/* Section 4 */}
-      <div className="rounded-xl border border-[#181E19] bg-[#0E120F] p-4 sm:p-5 space-y-3">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0D0D0D] p-4 sm:p-5 space-y-3">
         <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
           <span className="w-5 h-5 rounded-md bg-[#7CEB7E]/15 border border-[#7CEB7E]/40 text-[#7CEB7E] flex items-center justify-center text-xs font-mono">
             4
@@ -124,7 +124,7 @@ export function TermsOfServiceContent() {
       </div>
 
       {/* Section 5 */}
-      <div className="rounded-xl border border-[#181E19] bg-[#0E120F] p-4 sm:p-5 space-y-3">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0D0D0D] p-4 sm:p-5 space-y-3">
         <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
           <span className="w-5 h-5 rounded-md bg-[#7CEB7E]/15 border border-[#7CEB7E]/40 text-[#7CEB7E] flex items-center justify-center text-xs font-mono">
             5
@@ -148,7 +148,7 @@ export function TermsOfServiceContent() {
       </div>
 
       {/* Section 6 */}
-      <div className="rounded-xl border border-[#181E19] bg-[#0E120F] p-4 sm:p-5 space-y-3">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0D0D0D] p-4 sm:p-5 space-y-3">
         <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
           <span className="w-5 h-5 rounded-md bg-[#7CEB7E]/15 border border-[#7CEB7E]/40 text-[#7CEB7E] flex items-center justify-center text-xs font-mono">
             6
@@ -178,7 +178,7 @@ export function TermsOfServiceContent() {
       </div>
 
       {/* Section 7 */}
-      <div className="rounded-xl border border-[#181E19] bg-[#0E120F] p-4 sm:p-5 space-y-3">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0D0D0D] p-4 sm:p-5 space-y-3">
         <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
           <span className="w-5 h-5 rounded-md bg-[#7CEB7E]/15 border border-[#7CEB7E]/40 text-[#7CEB7E] flex items-center justify-center text-xs font-mono">
             7
@@ -204,7 +204,7 @@ export function TermsOfServiceContent() {
       </div>
 
       {/* Section 8 */}
-      <div className="rounded-xl border border-[#181E19] bg-[#0E120F] p-4 sm:p-5 space-y-3">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0D0D0D] p-4 sm:p-5 space-y-3">
         <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
           <span className="w-5 h-5 rounded-md bg-[#7CEB7E]/15 border border-[#7CEB7E]/40 text-[#7CEB7E] flex items-center justify-center text-xs font-mono">
             8
@@ -225,7 +225,7 @@ export function TermsOfServiceContent() {
       </div>
 
       {/* Section 9 */}
-      <div className="rounded-xl border border-[#181E19] bg-[#0E120F] p-4 sm:p-5 space-y-3">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0D0D0D] p-4 sm:p-5 space-y-3">
         <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
           <span className="w-5 h-5 rounded-md bg-[#7CEB7E]/15 border border-[#7CEB7E]/40 text-[#7CEB7E] flex items-center justify-center text-xs font-mono">
             9
@@ -248,7 +248,7 @@ export function TermsOfServiceContent() {
       </div>
 
       {/* Section 10 */}
-      <div className="rounded-xl border border-[#181E19] bg-[#0E120F] p-4 sm:p-5 space-y-3">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0D0D0D] p-4 sm:p-5 space-y-3">
         <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
           <span className="w-5 h-5 rounded-md bg-[#7CEB7E]/15 border border-[#7CEB7E]/40 text-[#7CEB7E] flex items-center justify-center text-xs font-mono">
             10
@@ -261,7 +261,7 @@ export function TermsOfServiceContent() {
       </div>
 
       {/* Section 11 */}
-      <div className="rounded-xl border border-[#181E19] bg-[#0E120F] p-4 sm:p-5 space-y-3">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0D0D0D] p-4 sm:p-5 space-y-3">
         <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
           <span className="w-5 h-5 rounded-md bg-[#7CEB7E]/15 border border-[#7CEB7E]/40 text-[#7CEB7E] flex items-center justify-center text-xs font-mono">
             11
@@ -294,7 +294,7 @@ export function PrivacyPolicyContent() {
       </p>
 
       {/* What We Collect */}
-      <div className="rounded-xl border border-[#181E19] bg-[#0E120F] p-4 sm:p-5 space-y-4">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0D0D0D] p-4 sm:p-5 space-y-4">
         <h2 className="text-sm sm:text-base font-bold text-white">
           What We Collect
         </h2>
@@ -338,7 +338,7 @@ export function PrivacyPolicyContent() {
       </div>
 
       {/* How We Use Your Data */}
-      <div className="rounded-xl border border-[#181E19] bg-[#0E120F] p-4 sm:p-5 space-y-3">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0D0D0D] p-4 sm:p-5 space-y-3">
         <h2 className="text-sm sm:text-base font-bold text-white">
           How We Use Your Data
         </h2>
@@ -359,7 +359,7 @@ export function PrivacyPolicyContent() {
       </div>
 
       {/* Deal Logs & History */}
-      <div className="rounded-xl border border-[#181E19] bg-[#0E120F] p-4 sm:p-5 space-y-3">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0D0D0D] p-4 sm:p-5 space-y-3">
         <h2 className="text-sm sm:text-base font-bold text-white">
           Deal Logs &amp; History
         </h2>
@@ -371,7 +371,7 @@ export function PrivacyPolicyContent() {
       </div>
 
       {/* Security */}
-      <div className="rounded-xl border border-[#181E19] bg-[#0E120F] p-4 sm:p-5 space-y-3">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0D0D0D] p-4 sm:p-5 space-y-3">
         <h2 className="text-sm sm:text-base font-bold text-white">
           Security
         </h2>
@@ -389,7 +389,7 @@ export function PrivacyPolicyContent() {
       </div>
 
       {/* Cookies */}
-      <div className="rounded-xl border border-[#181E19] bg-[#0E120F] p-4 sm:p-5 space-y-3">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0D0D0D] p-4 sm:p-5 space-y-3">
         <h2 className="text-sm sm:text-base font-bold text-white">
           Cookies
         </h2>
@@ -405,7 +405,7 @@ export function PrivacyPolicyContent() {
       </div>
 
       {/* Data Retention */}
-      <div className="rounded-xl border border-[#181E19] bg-[#0E120F] p-4 sm:p-5 space-y-3">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0D0D0D] p-4 sm:p-5 space-y-3">
         <h2 className="text-sm sm:text-base font-bold text-white">
           Data Retention
         </h2>
@@ -419,7 +419,7 @@ export function PrivacyPolicyContent() {
       </div>
 
       {/* Third-Party Services */}
-      <div className="rounded-xl border border-[#181E19] bg-[#0E120F] p-4 sm:p-5 space-y-3">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0D0D0D] p-4 sm:p-5 space-y-3">
         <h2 className="text-sm sm:text-base font-bold text-white">
           Third-Party Services
         </h2>
@@ -435,7 +435,7 @@ export function PrivacyPolicyContent() {
       </div>
 
       {/* Changes */}
-      <div className="rounded-xl border border-[#181E19] bg-[#0E120F] p-4 sm:p-5 space-y-3">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0D0D0D] p-4 sm:p-5 space-y-3">
         <h2 className="text-sm sm:text-base font-bold text-white">
           Changes
         </h2>
@@ -445,7 +445,7 @@ export function PrivacyPolicyContent() {
       </div>
 
       {/* Contact */}
-      <div className="rounded-xl border border-[#181E19] bg-[#0E120F] p-4 sm:p-5 space-y-3">
+      <div className="rounded-xl border border-[#1E1E1E] bg-[#0D0D0D] p-4 sm:p-5 space-y-3">
         <h2 className="text-sm sm:text-base font-bold text-white">
           Contact
         </h2>

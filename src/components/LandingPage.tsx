@@ -111,7 +111,7 @@ function SpectrumFloor({ opacity = 1 }: { opacity?: number }) {
       className="pointer-events-none absolute inset-x-0 bottom-0 h-56 overflow-hidden"
       style={{ opacity }}
     >
-      <div className="absolute -bottom-16 left-1/2 -translate-x-1/2 w-[960px] h-[280px] rounded-full bg-[#4CD964]/[0.12] blur-[130px]" />
+      <div className="absolute -bottom-16 left-1/2 -translate-x-1/2 w-[960px] h-[280px] rounded-full bg-white/[0.03] blur-[130px]" />
       <div className="absolute inset-0 flex items-end">
         {SPECTRUM_HEIGHTS.map((heightPct, idx) => (
           <div
@@ -120,13 +120,13 @@ function SpectrumFloor({ opacity = 1 }: { opacity?: number }) {
             style={{
               height: `${heightPct}%`,
               background:
-                'linear-gradient(to top, rgba(96, 224, 108, 0.34) 0%, rgba(96, 224, 108, 0.14) 55%, rgba(96, 224, 108, 0.02) 86%, transparent 100%)',
-              borderTop: '1px solid rgba(118, 232, 117, 0.08)',
+                'linear-gradient(to top, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.015) 55%, rgba(255, 255, 255, 0.003) 86%, transparent 100%)',
+              borderTop: '1px solid rgba(255, 255, 255, 0.04)',
             }}
           />
         ))}
       </div>
-      <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#060706] to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#050505] to-transparent" />
     </div>
   );
 }
@@ -142,9 +142,9 @@ function SwiftDashboardMockup() {
   const redArea = `${redLine} L 760 142 L 24 142 Z`;
 
   return (
-    <div className="rounded-l-2xl border-l border-t border-b border-[#1B221C] bg-[#090B09] shadow-[0_32px_100px_rgba(0,0,0,0.85)] overflow-hidden w-full">
+    <div className="rounded-l-2xl border-l border-t border-b border-[#1E1E1E] bg-[#0A0A0A] shadow-[0_32px_100px_rgba(0,0,0,0.85)] overflow-hidden w-full">
       {/* Top Preview Nav */}
-      <div className="px-5 py-3 border-b border-[#161B17] bg-[#070907] flex items-center justify-between gap-3">
+      <div className="px-5 py-3 border-b border-[#1A1A1A] bg-[#080808] flex items-center justify-between gap-3">
         <div className="flex items-center gap-5">
           <div className="flex items-center gap-2 text-xs font-bold text-white shrink-0">
             <SwiftLogoMark size={18} />
@@ -154,21 +154,21 @@ function SwiftDashboardMockup() {
             <span className="text-white font-medium border-b-2 border-[#7CEB7E] pb-1">
               Dashboard
             </span>
-            <span className="text-[#6E7870]">Deals</span>
-            <span className="text-[#6E7870]">Support</span>
+            <span className="text-[#737373]">Deals</span>
+            <span className="text-[#737373]">Support</span>
           </div>
         </div>
         <div className="flex items-center gap-3 text-xs text-[#9EA8A0]">
           <DiscordInviteButton className="!p-0 text-[#8C968E]" />
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#111512] border border-[#1E251F]">
-            <span className="w-4 h-4 rounded-full bg-[#2B372E] inline-block" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#121212] border border-[#242424]">
+            <span className="w-4 h-4 rounded-full bg-[#2B2B2B] inline-block" />
             <span className="text-[11px] text-white font-medium">John Doe</span>
           </span>
         </div>
       </div>
 
       {/* Mini Banner + 4 KPI Tiles */}
-      <div className="relative px-5 pt-4 pb-3 border-b border-[#161B17] overflow-hidden">
+      <div className="relative px-5 pt-4 pb-3 border-b border-[#1A1A1A] overflow-hidden">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 flex items-end opacity-40"
@@ -180,7 +180,7 @@ function SwiftDashboardMockup() {
               style={{
                 height: `${h}%`,
                 background:
-                  'linear-gradient(to top, rgba(118,232,117,0.3), rgba(118,232,117,0.05) 70%, transparent)',
+                  'linear-gradient(to top, rgba(255,255,255,0.06), rgba(255,255,255,0.015) 70%, transparent)',
               }}
             />
           ))}
@@ -196,11 +196,11 @@ function SwiftDashboardMockup() {
             </div>
           </div>
           <div className="hidden sm:flex items-center gap-2">
-            <div className="px-2.5 py-1 rounded-md border border-[#1A211B] bg-[#0B0E0B] text-[10px] text-[#7A847C] inline-flex items-center gap-1.5">
+            <div className="px-2.5 py-1 rounded-md border border-[#1E1E1E] bg-[#0C0C0C] text-[10px] text-[#7A847C] inline-flex items-center gap-1.5">
               <Search className="w-2.5 h-2.5" />
               <span>Search</span>
             </div>
-            <div className="px-2.5 py-1 rounded-md border border-[#1A211B] bg-[#0B0E0B] text-[10px] text-[#A9B3AB]">
+            <div className="px-2.5 py-1 rounded-md border border-[#1E1E1E] bg-[#0C0C0C] text-[10px] text-[#A9B3AB]">
               Last 7 days
             </div>
           </div>
@@ -215,7 +215,7 @@ function SwiftDashboardMockup() {
           ].map((stat) => (
             <div
               key={stat.label}
-              className="rounded-lg border border-[#19201A] bg-[#080A08]/95 px-3 py-2.5"
+              className="rounded-lg border border-[#1E1E1E] bg-[#080808]/95 px-3 py-2.5"
             >
               <div className="text-[10px] text-[#7E8980] truncate">{stat.label}</div>
               <div className="mt-1.5 flex items-baseline justify-between gap-1">
@@ -232,7 +232,7 @@ function SwiftDashboardMockup() {
       </div>
 
       {/* Mini Area Chart */}
-      <div className="p-5 bg-[#070907]">
+      <div className="p-5 bg-[#080808]">
         <div className="flex items-center justify-between gap-2 mb-2">
           <div>
             <div className="text-xs font-semibold text-white">
@@ -278,10 +278,10 @@ function SwiftDashboardMockup() {
                 y1={row.y}
                 x2="760"
                 y2={row.y}
-                stroke="#161C17"
+                stroke="#1E1E1E"
                 strokeDasharray="3 3"
               />
-              <text x="4" y={row.y + 3} fill="#5C675E" fontSize="9" fontFamily="monospace">
+              <text x="4" y={row.y + 3} fill="#737373" fontSize="9" fontFamily="monospace">
                 {row.v}
               </text>
             </g>
@@ -304,7 +304,7 @@ function SwiftDashboardMockup() {
           <circle cx="520" cy="46" r="3" fill="#7CEB7E" />
           <circle cx="520" cy="90" r="3" fill="#EF4444" />
           <g transform="translate(510, 14)">
-            <rect x="0" y="0" width="88" height="26" rx="4" fill="#0A0E0B" stroke="#1D261E" />
+            <rect x="0" y="0" width="88" height="26" rx="4" fill="#0C0C0C" stroke="#242424" />
             <circle cx="8" cy="8" r="2" fill="#7CEB7E" />
             <text x="14" y="11" fill="#C5D0C7" fontSize="8" fontFamily="sans-serif">80 February 8</text>
             <circle cx="8" cy="18" r="2" fill="#EF4444" />
@@ -335,10 +335,10 @@ export function LandingPage({
   };
 
   return (
-    <div className="min-h-screen bg-[#060706] text-[#F2F7F4] flex flex-col overflow-x-hidden">
+    <div className="min-h-screen bg-[#050505] text-[#F2F7F4] flex flex-col overflow-x-hidden">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-40 border-b border-[#141915] bg-[#060706]/90 backdrop-blur-md">
-        <div className="max-w-[1400px] mx-auto px-6 h-16 flex items-center justify-between gap-6">
+      <header className="sticky top-0 z-40 border-b border-[#1A1A1A] bg-[#050505]/95 backdrop-blur-md">
+        <div className="w-full pl-6 sm:pl-10 lg:pl-14 xl:pl-20 pr-6 h-16 flex items-center justify-between gap-6">
           <div className="flex items-center gap-8 h-full">
             <a
               href="#top"
@@ -506,7 +506,7 @@ export function LandingPage({
                   </div>
                   <div>
                     <div className="text-xl sm:text-2xl font-bold text-white tabular-nums tracking-tight">
-                      100,000
+                      +100,000
                     </div>
                     <div className="text-xs text-[#8C968E] mt-0.5">
                       Transactions Secured
@@ -536,24 +536,24 @@ export function LandingPage({
               {/* 4 Step Visual Cards */}
               <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {/* Step 1: Create a deal */}
-                <div className="rounded-xl border border-[#191E19] bg-[#0B0D0B] overflow-hidden flex flex-col">
-                  <div className="h-44 p-4 bg-gradient-to-b from-[#111511] to-[#0B0D0B] border-b border-[#161B16] flex flex-col justify-center gap-2">
-                    <div className="rounded-md border border-[#1E251F] bg-[#141814] px-2.5 py-1.5 flex items-center gap-2 text-[10px] text-white">
+                <div className="rounded-xl border border-[#1E1E1E] bg-[#0A0A0A] overflow-hidden flex flex-col">
+                  <div className="h-44 p-4 bg-gradient-to-b from-[#111111] to-[#0A0A0A] border-b border-[#1A1A1A] flex flex-col justify-center gap-2">
+                    <div className="rounded-md border border-[#222222] bg-[#121212] px-2.5 py-1.5 flex items-center gap-2 text-[10px] text-white">
                       <CoinLogo coin="BTC" size={14} />
                       <span>Bitcoin</span>
                     </div>
-                    <div className="rounded-md border border-[#233224] bg-[#121913] px-2.5 py-1.5 flex items-center justify-between text-[10px] text-white">
+                    <div className="rounded-md border border-[#282828] bg-[#151515] px-2.5 py-1.5 flex items-center justify-between text-[10px] text-white">
                       <span className="flex items-center gap-2">
                         <CoinLogo coin="ETH" size={14} />
                         <span>Ethereum</span>
                       </span>
                       <span className="w-2.5 h-2.5 rounded-full bg-[#7CEB7E] inline-block" />
                     </div>
-                    <div className="rounded-md border border-[#1E251F] bg-[#141814] px-2.5 py-1.5 flex items-center justify-between text-[10px]">
+                    <div className="rounded-md border border-[#222222] bg-[#121212] px-2.5 py-1.5 flex items-center justify-between text-[10px]">
                       <span className="text-[#7E8980]">Enter Amount</span>
-                      <span className="font-mono text-white font-semibold">100.00</span>
+                      <span className="font-mono text-white font-semibold">$100.00</span>
                     </div>
-                    <div className="rounded-md border border-[#1E251F] bg-[#141814] px-2.5 py-1.5 flex items-center justify-between text-[10px]">
+                    <div className="rounded-md border border-[#222222] bg-[#121212] px-2.5 py-1.5 flex items-center justify-between text-[10px]">
                       <span className="text-[#7E8980] inline-flex items-center gap-1">
                         <Search className="w-2.5 h-2.5" /> Find party
                       </span>
@@ -569,15 +569,15 @@ export function LandingPage({
                 </div>
 
                 {/* Step 2: Deposit to Escrow */}
-                <div className="rounded-xl border border-[#191E19] bg-[#0B0D0B] overflow-hidden flex flex-col">
-                  <div className="relative h-44 p-4 bg-gradient-to-b from-[#0E1A11] to-[#0B0D0B] border-b border-[#161B16] flex flex-col items-center justify-center overflow-hidden">
-                    <div className="absolute top-6 w-28 h-28 rounded-full bg-[#7CEB7E]/15 blur-2xl" />
+                <div className="rounded-xl border border-[#1E1E1E] bg-[#0A0A0A] overflow-hidden flex flex-col">
+                  <div className="relative h-44 p-4 bg-gradient-to-b from-[#111111] to-[#0A0A0A] border-b border-[#1A1A1A] flex flex-col items-center justify-center overflow-hidden">
+                    <div className="absolute top-6 w-28 h-28 rounded-full bg-white/[0.04] blur-2xl" />
                     <div className="relative flex flex-col items-center">
-                      <div className="mb-[-6px] z-10 rounded-full ring-4 ring-[#0B120C]">
+                      <div className="mb-[-6px] z-10 rounded-full ring-4 ring-[#0C0C0C]">
                         <CoinLogo coin="BTC" size={26} />
                       </div>
-                      <div className="w-24 h-16 rounded-xl border border-[#2C4B31] bg-gradient-to-b from-[#17281B] to-[#0B130D] flex items-center justify-center shadow-[0_12px_28px_rgba(0,0,0,0.65)]">
-                        <div className="w-8 h-8 rounded-lg bg-[#7CEB7E]/15 border border-[#7CEB7E]/45 flex items-center justify-center text-[#7CEB7E]">
+                      <div className="w-24 h-16 rounded-xl border border-[#2A2A2A] bg-gradient-to-b from-[#171717] to-[#0C0C0C] flex items-center justify-center shadow-[0_12px_28px_rgba(0,0,0,0.65)]">
+                        <div className="w-8 h-8 rounded-lg bg-[#141414] border border-[#2E2E2E] flex items-center justify-center text-[#7CEB7E]">
                           <ShieldCheck className="w-4 h-4" />
                         </div>
                       </div>
@@ -592,17 +592,17 @@ export function LandingPage({
                 </div>
 
                 {/* Step 3: Complete the Trade */}
-                <div className="rounded-xl border border-[#191E19] bg-[#0B0D0B] overflow-hidden flex flex-col">
-                  <div className="relative h-44 p-4 bg-gradient-to-b from-[#0E1A11] to-[#0B0D0B] border-b border-[#161B16] flex items-center justify-center overflow-hidden">
-                    <div className="absolute w-28 h-28 rounded-full bg-[#7CEB7E]/15 blur-2xl" />
+                <div className="rounded-xl border border-[#1E1E1E] bg-[#0A0A0A] overflow-hidden flex flex-col">
+                  <div className="relative h-44 p-4 bg-gradient-to-b from-[#111111] to-[#0A0A0A] border-b border-[#1A1A1A] flex items-center justify-center overflow-hidden">
+                    <div className="absolute w-28 h-28 rounded-full bg-white/[0.04] blur-2xl" />
                     <div className="relative flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-full border border-[#2F4B34] bg-[#142016] flex items-center justify-center text-xs font-bold text-white">
+                      <div className="w-9 h-9 rounded-full border border-[#2A2A2A] bg-[#141414] flex items-center justify-center text-xs font-bold text-white">
                         A
                       </div>
-                      <div className="w-12 h-12 rounded-2xl border border-[#7CEB7E]/50 bg-[#102415] flex items-center justify-center text-[#7CEB7E] shadow-[0_0_24px_rgba(124,235,126,0.2)]">
+                      <div className="w-12 h-12 rounded-2xl border border-[#2E2E2E] bg-[#141414] flex items-center justify-center text-[#7CEB7E] shadow-[0_0_24px_rgba(0,0,0,0.6)]">
                         <CheckCheck className="w-5 h-5" />
                       </div>
-                      <div className="w-9 h-9 rounded-full border border-[#2F4B34] bg-[#142016] flex items-center justify-center text-xs font-bold text-white">
+                      <div className="w-9 h-9 rounded-full border border-[#2A2A2A] bg-[#141414] flex items-center justify-center text-xs font-bold text-white">
                         B
                       </div>
                     </div>
@@ -616,16 +616,16 @@ export function LandingPage({
                 </div>
 
                 {/* Step 4: Funds Released */}
-                <div className="rounded-xl border border-[#191E19] bg-[#0B0D0B] overflow-hidden flex flex-col">
-                  <div className="relative h-44 p-4 bg-gradient-to-b from-[#0E1A11] to-[#0B0D0B] border-b border-[#161B16] flex items-center justify-center overflow-hidden">
-                    <div className="absolute w-32 h-28 rounded-full bg-[#7CEB7E]/18 blur-2xl" />
+                <div className="rounded-xl border border-[#1E1E1E] bg-[#0A0A0A] overflow-hidden flex flex-col">
+                  <div className="relative h-44 p-4 bg-gradient-to-b from-[#111111] to-[#0A0A0A] border-b border-[#1A1A1A] flex items-center justify-center overflow-hidden">
+                    <div className="absolute w-32 h-28 rounded-full bg-white/[0.04] blur-2xl" />
                     <div className="relative flex flex-col items-center gap-2">
                       <div className="flex items-center gap-2">
                         <CoinLogo coin="SOL" size={20} />
                         <CoinLogo coin="USDT_BEP20" size={22} />
                         <CoinLogo coin="ETH" size={20} />
                       </div>
-                      <div className="w-24 h-12 rounded-xl border border-[#7CEB7E]/45 bg-gradient-to-b from-[#17301C] to-[#0A130C] flex items-center justify-center">
+                      <div className="w-24 h-12 rounded-xl border border-[#2A2A2A] bg-gradient-to-b from-[#171717] to-[#0C0C0C] flex items-center justify-center">
                         <Wallet className="w-5 h-5 text-[#7CEB7E]" />
                       </div>
                     </div>
@@ -732,9 +732,9 @@ export function LandingPage({
                   return (
                     <div
                       key={item.title}
-                      className="rounded-xl border border-[#191E19] bg-[#0B0D0B] p-6 space-y-3 hover:border-[#29352A] transition-colors"
+                      className="rounded-xl border border-[#1E1E1E] bg-[#0A0A0A] p-6 space-y-3 hover:border-[#2E2E2E] transition-colors"
                     >
-                      <div className="w-8 h-8 rounded-lg border border-[#1E3122] bg-[#0D1A10] flex items-center justify-center text-[#7CEB7E]">
+                      <div className="w-8 h-8 rounded-lg border border-[#242424] bg-[#121212] flex items-center justify-center text-[#7CEB7E]">
                         <Icon className="w-4 h-4" />
                       </div>
                       <h3 className="text-sm font-bold text-white">{item.title}</h3>
@@ -771,8 +771,8 @@ export function LandingPage({
                       onClick={() => setSelectedCoin(coin.id)}
                       className={`flex flex-col items-center gap-2.5 p-3 rounded-xl transition-all cursor-pointer ${
                         active
-                          ? 'bg-[#0F1811] ring-1 ring-[#7CEB7E]/40'
-                          : 'hover:bg-[#0B0E0C]'
+                          ? 'bg-[#141414] ring-1 ring-[#7CEB7E]/40'
+                          : 'hover:bg-[#0E0E0E]'
                       }`}
                     >
                       <CoinLogo coin={coin.id} size={40} />
@@ -784,7 +784,7 @@ export function LandingPage({
                 })}
               </div>
 
-              <div className="text-[11px] text-[#6E7870]">+ More coming soon</div>
+              <div className="text-[11px] text-[#737373]">+ More coming soon</div>
             </div>
           </section>
         </ScrollFadeSection>
@@ -809,7 +809,7 @@ export function LandingPage({
                     return (
                       <div
                         key={item.q}
-                        className="rounded-xl border border-[#191E19] bg-[#0B0D0B] overflow-hidden"
+                        className="rounded-xl border border-[#1E1E1E] bg-[#0A0A0A] overflow-hidden"
                       >
                         <button
                           type="button"
@@ -881,14 +881,14 @@ export function LandingPage({
       </main>
 
       {/* ==================== FOOTER ==================== */}
-      <footer className="border-t border-[#141915] bg-[#060706] py-8">
-        <div className="max-w-[1400px] mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-6">
+      <footer className="border-t border-[#1A1A1A] bg-[#050505] py-8">
+        <div className="w-full pl-6 sm:pl-10 lg:pl-14 xl:pl-20 pr-6 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="space-y-1 text-center md:text-left">
             <div className="flex items-center justify-center md:justify-start gap-2 text-sm font-bold text-white">
               <SwiftLogoMark size={18} />
               <span>SWIFT</span>
             </div>
-            <p className="text-[11px] text-[#6E7870]">
+            <p className="text-[11px] text-[#737373]">
               Automated crypto escrow for fast, secure digital deals.
             </p>
           </div>

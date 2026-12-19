@@ -97,7 +97,7 @@ export function OtpCodeInput({
           onChange={(e) => setDigitAt(idx, e.target.value)}
           onKeyDown={(e) => handleKeyDown(idx, e)}
           onPaste={handlePaste}
-          className="h-12 w-full rounded-lg bg-[#060B08] border border-[#1D3022] text-center text-lg font-mono font-semibold tabular-nums text-white focus:outline-none focus:border-[#76E875] focus:ring-1 focus:ring-[#76E875]/30 transition-colors disabled:opacity-50"
+          className="h-12 w-full rounded-lg bg-[#0A0A0A] border border-[#242424] text-center text-lg font-mono font-semibold tabular-nums text-white focus:outline-none focus:border-[#76E875] focus:ring-1 focus:ring-[#76E875]/30 transition-colors disabled:opacity-50"
         />
       ))}
     </div>

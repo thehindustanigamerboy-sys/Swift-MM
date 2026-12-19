@@ -12,9 +12,9 @@ export function LegalPage({ initialDoc = 'terms', onBackHome }: LegalPageProps) 
   const [activeDoc, setActiveDoc] = useState<'terms' | 'privacy'>(initialDoc);
 
   return (
-    <div className="min-h-screen bg-[#060706] text-[#F2F7F4] flex flex-col">
+    <div className="min-h-screen bg-[#050505] text-[#F2F7F4] flex flex-col">
       {/* Top Navbar matching the video header */}
-      <header className="sticky top-0 z-40 border-b border-[#141915] bg-[#060706]/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-[#1A1A1A] bg-[#050505]/90 backdrop-blur-md">
         <div className="max-w-[1120px] mx-auto px-6 h-16 flex items-center justify-between gap-4">
           <button
             type="button"
@@ -43,7 +43,7 @@ export function LegalPage({ initialDoc = 'terms', onBackHome }: LegalPageProps) 
       <main className="flex-1 py-10 px-4 sm:px-6">
         <div className="max-w-[820px] mx-auto space-y-6">
           {/* Doc Switcher Tabs */}
-          <div className="flex items-center gap-2 p-1 rounded-xl bg-[#0B0E0B] border border-[#191E19] w-fit">
+          <div className="flex items-center gap-2 p-1 rounded-xl bg-[#0A0A0A] border border-[#1E1E1E] w-fit">
             <button
               type="button"
               onClick={() => setActiveDoc('terms')}
@@ -71,14 +71,14 @@ export function LegalPage({ initialDoc = 'terms', onBackHome }: LegalPageProps) 
           </div>
 
           {/* Legal Container Card */}
-          <div className="rounded-2xl border border-[#191E19] bg-[#0A0D0A] p-6 sm:p-10 shadow-2xl">
+          <div className="rounded-2xl border border-[#1E1E1E] bg-[#0A0A0A] p-6 sm:p-10 shadow-2xl">
             {activeDoc === 'terms' ? <TermsOfServiceContent /> : <PrivacyPolicyContent />}
           </div>
         </div>
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-[#141915] bg-[#060706] py-6 text-center text-xs text-[#6E7870]">
+      <footer className="border-t border-[#1A1A1A] bg-[#050505] py-6 text-center text-xs text-[#737373]">
         <p>© {new Date().getFullYear()} SWIFT. All rights reserved.</p>
       </footer>
     </div>

@@ -29,6 +29,7 @@ import {
 import { auth, googleProvider } from '../lib/firebase';
 import {
   isBootstrapAdminEmail,
+  isReservedShortUsername,
   registerUsernameProfile,
   resolveUsernameToDirectory,
 } from '../lib/store';
@@ -62,7 +63,7 @@ function AuthSpectrumFloor() {
       aria-hidden="true"
       className="pointer-events-none fixed inset-x-0 bottom-0 h-32 overflow-hidden z-0"
     >
-      <div className="absolute -bottom-10 left-1/3 -translate-x-1/2 w-[760px] h-40 rounded-full bg-[#7CEB7E]/[0.1] blur-[110px]" />
+      <div className="absolute -bottom-10 left-1/3 -translate-x-1/2 w-[760px] h-40 rounded-full bg-white/[0.03] blur-[110px]" />
       <div className="absolute inset-0 flex items-end opacity-60">
         {AUTH_SPECTRUM_COLUMNS.map((h, i) => (
           <div
@@ -71,7 +72,7 @@ function AuthSpectrumFloor() {
             style={{
               height: `${h}%`,
               background:
-                'linear-gradient(to top, rgba(102, 226, 108, 0.34) 0%, rgba(102, 226, 108, 0.11) 55%, transparent 100%)',
+                'linear-gradient(to top, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.015) 55%, transparent 100%)',
             }}
           />
         ))}
@@ -89,9 +90,9 @@ function RightDashboardShowcase() {
   const redArea = `${redCurve} L 444 138 L 22 138 Z`;
 
   return (
-    <div className="w-full h-full rounded-2xl border border-[#19201A] bg-[#0A0C0A] shadow-[0_28px_90px_rgba(0,0,0,0.85)] overflow-hidden flex flex-col">
+    <div className="w-full h-full rounded-2xl border border-[#1E1E1E] bg-[#0A0A0A] shadow-[0_28px_90px_rgba(0,0,0,0.85)] overflow-hidden flex flex-col">
       {/* Mini App Nav */}
-      <div className="px-5 py-3.5 border-b border-[#161B17] bg-[#070907] flex items-center gap-6">
+      <div className="px-5 py-3.5 border-b border-[#1A1A1A] bg-[#080808] flex items-center gap-6">
         <div className="flex items-center gap-2 text-xs font-bold text-white shrink-0">
           <SwiftLogoMark size={18} />
           <span>SWIFT</span>
@@ -100,13 +101,13 @@ function RightDashboardShowcase() {
           <span className="text-white font-medium border-b-2 border-[#7CEB7E] pb-1">
             Dashboard
           </span>
-          <span className="text-[#6E7870]">Deals</span>
-          <span className="text-[#6E7870]">Support</span>
+          <span className="text-[#737373]">Deals</span>
+          <span className="text-[#737373]">Support</span>
         </div>
       </div>
 
       {/* Welcome & 2 KPI Cards */}
-      <div className="relative px-5 pt-5 pb-4 border-b border-[#161B17] overflow-hidden">
+      <div className="relative px-5 pt-5 pb-4 border-b border-[#1A1A1A] overflow-hidden">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 flex items-end opacity-35"
@@ -118,7 +119,7 @@ function RightDashboardShowcase() {
               style={{
                 height: `${h}%`,
                 background:
-                  'linear-gradient(to top, rgba(124,235,126,0.28), rgba(124,235,126,0.04) 70%, transparent)',
+                  'linear-gradient(to top, rgba(255,255,255,0.06), rgba(255,255,255,0.015) 70%, transparent)',
               }}
             />
           ))}
@@ -134,7 +135,7 @@ function RightDashboardShowcase() {
         </div>
 
         <div className="relative z-10 grid grid-cols-2 gap-3 mt-4">
-          <div className="rounded-lg border border-[#19201A] bg-[#070907]/95 p-3.5">
+          <div className="rounded-lg border border-[#1E1E1E] bg-[#080808]/95 p-3.5">
             <div className="text-[10px] text-[#8C968E]">
               Total Deals Completed
             </div>
@@ -148,7 +149,7 @@ function RightDashboardShowcase() {
             </div>
           </div>
 
-          <div className="rounded-lg border border-[#19201A] bg-[#070907]/95 p-3.5">
+          <div className="rounded-lg border border-[#1E1E1E] bg-[#080808]/95 p-3.5">
             <div className="text-[10px] text-[#8C968E]">
               Total USD Value Dealt
             </div>
@@ -165,7 +166,7 @@ function RightDashboardShowcase() {
       </div>
 
       {/* Completed Deals Chart */}
-      <div className="p-5 border-b border-[#161B17]">
+      <div className="p-5 border-b border-[#1A1A1A]">
         <div className="text-xs font-semibold text-white">Completed Deals</div>
         <div className="text-[10px] text-[#7E8980] mt-0.5 mb-3">
           View your current details and whats going on
@@ -196,10 +197,10 @@ function RightDashboardShowcase() {
                 y1={row.y}
                 x2="444"
                 y2={row.y}
-                stroke="#161C17"
+                stroke="#1E1E1E"
                 strokeDasharray="3 3"
               />
-              <text x="2" y={row.y + 3} fill="#5C675E" fontSize="9" fontFamily="monospace">
+              <text x="2" y={row.y + 3} fill="#737373" fontSize="9" fontFamily="monospace">
                 {row.v}
               </text>
             </g>
@@ -210,28 +211,28 @@ function RightDashboardShowcase() {
           <path d={redArea} fill="url(#authShowRed)" />
           <path d={redCurve} fill="none" stroke="#EF4444" strokeWidth="1.4" />
 
-          <text x="58" y="150" fill="#6E7870" fontSize="9">Feb 6</text>
-          <text x="215" y="150" fill="#6E7870" fontSize="9">Feb 7</text>
-          <text x="372" y="150" fill="#6E7870" fontSize="9">Feb 8</text>
+          <text x="58" y="150" fill="#737373" fontSize="9">Feb 6</text>
+          <text x="215" y="150" fill="#737373" fontSize="9">Feb 7</text>
+          <text x="372" y="150" fill="#737373" fontSize="9">Feb 8</text>
         </svg>
       </div>
 
       {/* Open Deals Preview Table */}
-      <div className="p-5 flex-1 flex flex-col justify-between bg-[#070907]">
+      <div className="p-5 flex-1 flex flex-col justify-between bg-[#080808]">
         <div>
           <div className="text-xs font-semibold text-white mb-3">
-            Open Deals <span className="text-[#6E7870]">(3)</span>
+            Open Deals <span className="text-[#737373]">(3)</span>
           </div>
           <table className="w-full text-left text-[11px]">
             <thead>
-              <tr className="text-[#6E7870] border-b border-[#161B17]">
+              <tr className="text-[#737373] border-b border-[#1A1A1A]">
                 <th className="pb-2 font-medium">Involved User(s)</th>
                 <th className="pb-2 font-medium">Coin Type</th>
                 <th className="pb-2 font-medium">Amount</th>
                 <th className="pb-2 font-medium text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#141914] text-[#D7E0DB]">
+            <tbody className="divide-y divide-[#1A1A1A] text-[#D7E0DB]">
               {(['USDT_BEP20', 'USDT_POLYGON', 'BTC'] as const).map((coinId, i) => (
                 <tr key={i}>
                   <td className="py-2.5">
@@ -337,6 +338,7 @@ export function AuthPage({
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [legalDoc, setLegalDoc] = useState<'terms' | 'privacy' | null>(null);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const googleAttemptRef = useRef(0);
 
   useEffect(() => {
@@ -420,6 +422,10 @@ export function AuthPage({
   const handlePasswordLogin = async (e: FormEvent) => {
     e.preventDefault();
     resetFeedback();
+    if (!acceptedTerms) {
+      setError('Please accept all the terms and conditions and privacy policies to continue.');
+      return;
+    }
     setLoading(true);
     try {
       await signInWithEmailAndPassword(auth, email.trim(), password);
@@ -434,9 +440,21 @@ export function AuthPage({
   const handleStartSignupOtp = async (e: FormEvent) => {
     e.preventDefault();
     resetFeedback();
+    if (!acceptedTerms) {
+      setError('Please accept all the terms and conditions and privacy policies to continue.');
+      return;
+    }
     const cleanUsername = username.trim().replace(/^@/, '');
-    if (!/^[a-zA-Z0-9_]{3,24}$/.test(cleanUsername)) {
-      setError('Username must be 3–24 characters using letters, numbers, and underscores.');
+    if (!/^[a-zA-Z0-9_]+$/.test(cleanUsername)) {
+      setError('Username can only use letters, numbers, and underscores.');
+      return;
+    }
+    if (isReservedShortUsername(cleanUsername)) {
+      setError(`Username @${cleanUsername} is already taken. Please choose another.`);
+      return;
+    }
+    if (cleanUsername.length > 24) {
+      setError('Username must be 5–24 characters using letters, numbers, and underscores.');
       return;
     }
     if (password.length < 6) {
@@ -568,6 +586,10 @@ export function AuthPage({
   const handleGoogleSignIn = async () => {
     if (googleLoading) return;
     resetFeedback();
+    if (!acceptedTerms) {
+      setError('Please accept all the terms and conditions and privacy policies to continue.');
+      return;
+    }
     const attemptId = ++googleAttemptRef.current;
     setGoogleLoading(true);
     try {
@@ -593,6 +615,12 @@ export function AuthPage({
     setLoading(true);
     try {
       const clean = username.trim().replace(/^@/, '');
+      if (!/^[a-zA-Z0-9_]+$/.test(clean)) {
+        throw new Error('Username can only use letters, numbers, and underscores.');
+      }
+      if (isReservedShortUsername(clean)) {
+        throw new Error(`Username @${clean} is already taken. Please choose another.`);
+      }
       const existing = await resolveUsernameToDirectory(clean);
       if (existing && existing.id !== firebaseUser.uid) {
         throw new Error(`Username @${clean} is already taken.`);
@@ -692,7 +720,7 @@ export function AuthPage({
   const isBootstrapAdminUnverified = isBootstrapAdminEmail(firebaseUser?.email);
 
   return (
-    <div className="relative min-h-screen bg-[#060706] text-[#F2F7F4] flex flex-col justify-between overflow-x-clip">
+    <div className="relative min-h-screen bg-[#050505] text-[#F2F7F4] flex flex-col justify-between overflow-x-clip">
       <AuthSpectrumFloor />
 
       {/* Top Row: Left SWIFT Brand */}
@@ -858,8 +886,13 @@ export function AuthPage({
                         value={username}
                         onChange={(e) => setUsername(e.target.value)}
                         placeholder="Username"
-                        className="w-full rounded-md bg-[#0D100E] border border-[#1E251F] px-3 py-2.5 text-xs font-mono text-white placeholder-[#5A655D] focus:outline-none focus:border-[#7CEB7E]"
+                        className="w-full rounded-md bg-[#0E0E0E] border border-[#242424] px-3 py-2.5 text-xs font-mono text-white placeholder-[#5A655D] focus:outline-none focus:border-[#7CEB7E]"
                       />
+                      {isReservedShortUsername(username) && /^[a-zA-Z0-9_]+$/.test(username.trim().replace(/^@/, '')) && (
+                        <p className="text-[11px] text-red-300 mt-1">
+                          @{username.trim().replace(/^@/, '')} is already taken.
+                        </p>
+                      )}
                     </div>
                     <button
                       type="submit"
@@ -959,7 +992,7 @@ export function AuthPage({
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             placeholder="Email Address"
-                            className="w-full rounded-md bg-[#0D100E] border border-[#1E251F] pl-9 pr-3 py-2.5 text-xs text-white placeholder-[#5A655D] focus:outline-none focus:border-[#7CEB7E]"
+                            className="w-full rounded-md bg-[#0E0E0E] border border-[#242424] pl-9 pr-3 py-2.5 text-xs text-white placeholder-[#5A655D] focus:outline-none focus:border-[#7CEB7E]"
                           />
                         </div>
                       </div>
@@ -1092,7 +1125,7 @@ export function AuthPage({
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="Email Address"
-                          className="w-full rounded-md bg-[#0D100E] border border-[#1D241E] px-3 py-2.5 text-xs text-white placeholder-[#566158] focus:outline-none focus:border-[#7CEB7E] transition-colors"
+                          className="w-full rounded-md bg-[#0E0E0E] border border-[#242424] px-3 py-2.5 text-xs text-white placeholder-[#5A655D] focus:outline-none focus:border-[#7CEB7E] transition-colors"
                         />
                       </div>
 
@@ -1112,13 +1145,13 @@ export function AuthPage({
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             placeholder="Password"
-                            className="w-full rounded-md bg-[#0D100E] border border-[#1D241E] pl-3 pr-9 py-2.5 text-xs text-white placeholder-[#566158] focus:outline-none focus:border-[#7CEB7E] transition-colors"
+                            className="w-full rounded-md bg-[#0E0E0E] border border-[#242424] pl-3 pr-9 py-2.5 text-xs text-white placeholder-[#5A655D] focus:outline-none focus:border-[#7CEB7E] transition-colors"
                           />
                           <button
                             type="button"
                             onClick={() => setShowPassword(!showPassword)}
                             aria-label={showPassword ? 'Hide password' : 'Show password'}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#566158] hover:text-white cursor-pointer"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5A655D] hover:text-white cursor-pointer"
                           >
                             {showPassword ? (
                               <EyeOff className="w-3.5 h-3.5" />
@@ -1135,7 +1168,7 @@ export function AuthPage({
                             type="checkbox"
                             checked={rememberMe}
                             onChange={(e) => setRememberMe(e.target.checked)}
-                            className="w-3.5 h-3.5 rounded border-[#2A332B] bg-[#0D100E] accent-[#7CEB7E]"
+                            className="w-3.5 h-3.5 rounded border-[#2E2E2E] bg-[#0E0E0E] accent-[#7CEB7E]"
                           />
                           <span>Remember Me</span>
                         </label>
@@ -1148,10 +1181,46 @@ export function AuthPage({
                         </button>
                       </div>
 
+                      <label className="flex items-start gap-2.5 text-[11px] text-[#A5AEA7] cursor-pointer select-none leading-relaxed pt-0.5">
+                        <input
+                          type="checkbox"
+                          checked={acceptedTerms}
+                          onChange={(e) => {
+                            setAcceptedTerms(e.target.checked);
+                            if (e.target.checked) setError(null);
+                          }}
+                          className="mt-0.5 w-3.5 h-3.5 shrink-0 rounded border-[#2E2E2E] bg-[#0E0E0E] accent-[#7CEB7E] cursor-pointer"
+                        />
+                        <span>
+                          I accept all the{' '}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              setLegalDoc('terms');
+                            }}
+                            className="text-[#7CEB7E] hover:text-[#91F393] underline underline-offset-2 cursor-pointer"
+                          >
+                            terms and conditions
+                          </button>{' '}
+                          and{' '}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              setLegalDoc('privacy');
+                            }}
+                            className="text-[#7CEB7E] hover:text-[#91F393] underline underline-offset-2 cursor-pointer"
+                          >
+                            privacy policies
+                          </button>
+                        </span>
+                      </label>
+
                       <button
                         type="submit"
-                        disabled={loading}
-                        className="w-full py-2.5 rounded-md bg-[#7CEB7E] hover:bg-[#91F393] text-[#051208] font-bold text-xs transition-colors cursor-pointer disabled:opacity-60"
+                        disabled={loading || !acceptedTerms}
+                        className="w-full py-2.5 rounded-md bg-[#7CEB7E] hover:bg-[#91F393] text-[#051208] font-bold text-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         {loading ? 'Logging in...' : 'Log In'}
                       </button>
@@ -1180,7 +1249,7 @@ export function AuthPage({
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="Email Address"
-                          className="w-full rounded-md bg-[#0D100E] border border-[#1D241E] px-3 py-2.5 text-xs text-white placeholder-[#566158] focus:outline-none focus:border-[#7CEB7E] transition-colors"
+                          className="w-full rounded-md bg-[#0E0E0E] border border-[#242424] px-3 py-2.5 text-xs text-white placeholder-[#5A655D] focus:outline-none focus:border-[#7CEB7E] transition-colors"
                         />
                       </div>
 
@@ -1199,8 +1268,13 @@ export function AuthPage({
                           value={username}
                           onChange={(e) => setUsername(e.target.value)}
                           placeholder="Username"
-                          className="w-full rounded-md bg-[#0D100E] border border-[#1D241E] px-3 py-2.5 text-xs text-white placeholder-[#566158] focus:outline-none focus:border-[#7CEB7E] transition-colors"
+                          className="w-full rounded-md bg-[#0E0E0E] border border-[#242424] px-3 py-2.5 text-xs text-white placeholder-[#5A655D] focus:outline-none focus:border-[#7CEB7E] transition-colors"
                         />
+                        {isReservedShortUsername(username) && /^[a-zA-Z0-9_]+$/.test(username.trim().replace(/^@/, '')) && (
+                          <p className="text-[11px] text-red-300 mt-1">
+                            @{username.trim().replace(/^@/, '')} is already taken.
+                          </p>
+                        )}
                       </div>
 
                       <div>
@@ -1219,13 +1293,13 @@ export function AuthPage({
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             placeholder="Password"
-                            className="w-full rounded-md bg-[#0D100E] border border-[#1D241E] pl-3 pr-9 py-2.5 text-xs text-white placeholder-[#566158] focus:outline-none focus:border-[#7CEB7E] transition-colors"
+                            className="w-full rounded-md bg-[#0E0E0E] border border-[#242424] pl-3 pr-9 py-2.5 text-xs text-white placeholder-[#5A655D] focus:outline-none focus:border-[#7CEB7E] transition-colors"
                           />
                           <button
                             type="button"
                             onClick={() => setShowPassword(!showPassword)}
                             aria-label={showPassword ? 'Hide password' : 'Show password'}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#566158] hover:text-white cursor-pointer"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5A655D] hover:text-white cursor-pointer"
                           >
                             {showPassword ? (
                               <EyeOff className="w-3.5 h-3.5" />
@@ -1251,14 +1325,50 @@ export function AuthPage({
                           value={confirmPassword}
                           onChange={(e) => setConfirmPassword(e.target.value)}
                           placeholder="Password"
-                          className="w-full rounded-md bg-[#0D100E] border border-[#1D241E] px-3 py-2.5 text-xs text-white placeholder-[#566158] focus:outline-none focus:border-[#7CEB7E] transition-colors"
+                          className="w-full rounded-md bg-[#0E0E0E] border border-[#242424] px-3 py-2.5 text-xs text-white placeholder-[#5A655D] focus:outline-none focus:border-[#7CEB7E] transition-colors"
                         />
                       </div>
 
+                      <label className="flex items-start gap-2.5 text-[11px] text-[#A5AEA7] cursor-pointer select-none leading-relaxed pt-0.5">
+                        <input
+                          type="checkbox"
+                          checked={acceptedTerms}
+                          onChange={(e) => {
+                            setAcceptedTerms(e.target.checked);
+                            if (e.target.checked) setError(null);
+                          }}
+                          className="mt-0.5 w-3.5 h-3.5 shrink-0 rounded border-[#2E2E2E] bg-[#0E0E0E] accent-[#7CEB7E] cursor-pointer"
+                        />
+                        <span>
+                          I accept all the{' '}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              setLegalDoc('terms');
+                            }}
+                            className="text-[#7CEB7E] hover:text-[#91F393] underline underline-offset-2 cursor-pointer"
+                          >
+                            terms and conditions
+                          </button>{' '}
+                          and{' '}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              setLegalDoc('privacy');
+                            }}
+                            className="text-[#7CEB7E] hover:text-[#91F393] underline underline-offset-2 cursor-pointer"
+                          >
+                            privacy policies
+                          </button>
+                        </span>
+                      </label>
+
                       <button
                         type="submit"
-                        disabled={loading}
-                        className="w-full py-2.5 rounded-md bg-[#7CEB7E] hover:bg-[#91F393] text-[#051208] font-bold text-xs transition-colors cursor-pointer disabled:opacity-60 mt-1"
+                        disabled={loading || !acceptedTerms}
+                        className="w-full py-2.5 rounded-md bg-[#7CEB7E] hover:bg-[#91F393] text-[#051208] font-bold text-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed mt-1"
                       >
                         {loading ? 'Sending Verification OTP...' : 'Create Account'}
                       </button>
@@ -1266,7 +1376,7 @@ export function AuthPage({
                   ) : (
                     /* Register Step 2: 6-Digit Email OTP Verification */
                     <form onSubmit={handleCompleteSignupWithOtp} className="space-y-3.5">
-                      <div className="rounded-md border border-[#1D241E] bg-[#0D100E] px-3 py-2 flex items-center justify-between text-[11px]">
+                      <div className="rounded-md border border-[#242424] bg-[#0E0E0E] px-3 py-2 flex items-center justify-between text-[11px]">
                         <span className="text-[#8C968E] truncate">
                           Verifying <span className="text-white">{email.trim()}</span> (@
                           {username.trim().replace(/^@/, '')})
@@ -1328,18 +1438,18 @@ export function AuthPage({
                   {/* OR Divider + Google Auth */}
                   <div className="space-y-3">
                     <div className="relative flex items-center">
-                      <div className="flex-1 border-t border-[#181D18]" />
-                      <span className="px-3 text-[10px] font-medium text-[#6E7870] uppercase">
+                      <div className="flex-1 border-t border-[#1E1E1E]" />
+                      <span className="px-3 text-[10px] font-medium text-[#737373] uppercase">
                         OR
                       </span>
-                      <div className="flex-1 border-t border-[#181D18]" />
+                      <div className="flex-1 border-t border-[#1E1E1E]" />
                     </div>
 
                     <button
                       type="button"
-                      disabled={googleLoading || loading}
+                      disabled={googleLoading || loading || !acceptedTerms}
                       onClick={handleGoogleSignIn}
-                      className="w-full py-2.5 px-4 rounded-md border border-[#1E241E] bg-[#0D100E] hover:border-[#2E382F] text-white font-medium text-xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                      className="w-full py-2.5 px-4 rounded-md border border-[#1E241E] bg-[#0D100E] hover:border-[#2E382F] text-white font-medium text-xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {googleLoading ? (
                         <>
@@ -1396,7 +1506,7 @@ export function AuthPage({
       </div>
 
       {/* Bottom Legal Bar */}
-      <footer className="relative z-10 h-12 px-6 sm:px-10 border-t border-[#141915] bg-[#060706]/90 flex items-center justify-between text-[11px] text-[#7E8980]">
+      <footer className="relative z-10 h-12 px-6 sm:px-10 border-t border-[#1A1A1A] bg-[#050505]/90 flex items-center justify-between text-[11px] text-[#7E8980]">
         <span>All rights reserved, SWIFT MM 2026</span>
         <div className="flex items-center gap-5">
           <button
@@ -1422,10 +1532,10 @@ export function AuthPage({
           onClick={() => setLegalDoc(null)}
         >
           <div
-            className="w-full max-w-2xl max-h-[85vh] rounded-2xl border border-[#1E251F] bg-[#0A0D0A] p-6 sm:p-8 flex flex-col shadow-2xl relative"
+            className="w-full max-w-2xl max-h-[85vh] rounded-2xl border border-[#242424] bg-[#0A0A0A] p-6 sm:p-8 flex flex-col shadow-2xl relative"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between pb-4 border-b border-[#161C17] shrink-0">
+            <div className="flex items-center justify-between pb-4 border-b border-[#1E1E1E] shrink-0">
               <h3 className="text-base font-bold text-white">
                 {legalDoc === 'terms' ? 'SWIFT Terms & Conditions' : 'SWIFT Privacy Policy'}
               </h3>
@@ -1442,7 +1552,7 @@ export function AuthPage({
               {legalDoc === 'terms' ? <TermsOfServiceContent /> : <PrivacyPolicyContent />}
             </div>
 
-            <div className="pt-4 border-t border-[#161C17] shrink-0">
+            <div className="pt-4 border-t border-[#1E1E1E] shrink-0">
               <button
                 type="button"
                 onClick={() => setLegalDoc(null)}
