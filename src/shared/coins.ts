@@ -112,6 +112,32 @@ export const COIN_USD_PRICES: Record<CoinId, number> = {
   USDT_POLYGON: 1,
 };
 
+const priceListeners = new Set<() => void>();
+
+export function updateLiveCoinPrices(
+  next: Partial<Record<CoinId, number>>
+): Record<CoinId, number> {
+  let changed = false;
+  (Object.keys(next) as CoinId[]).forEach((coin) => {
+    const val = Number(next[coin]);
+    if (Number.isFinite(val) && val > 0 && COIN_USD_PRICES[coin] !== val) {
+      COIN_USD_PRICES[coin] = val;
+      changed = true;
+    }
+  });
+  if (changed) {
+    priceListeners.forEach((fn) => fn());
+  }
+  return { ...COIN_USD_PRICES };
+}
+
+export function subscribeLiveCoinPrices(listener: () => void): () => void {
+  priceListeners.add(listener);
+  return () => {
+    priceListeners.delete(listener);
+  };
+}
+
 export function formatDealAmountDisplay(amount: number, coin: CoinId): string {
   const price = COIN_USD_PRICES[coin] || 1;
   const usdVal = (Number(amount) || 0) * price;

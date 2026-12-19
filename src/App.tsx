@@ -13,6 +13,7 @@ import {
   syncBootstrapAdminIfNeeded,
 } from './lib/store';
 import { LegalPage } from './components/LegalPage';
+import { useLiveCoinPrices } from './lib/prices';
 import type { PublicUser } from './shared/types';
 
 type AppRoute =
@@ -49,6 +50,7 @@ function resolveRouteFromPath(
 }
 
 export default function App() {
+  useLiveCoinPrices();
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [user, setUser] = useState<PublicUser | null>(null);
   const [needsUsernameClaim, setNeedsUsernameClaim] = useState(false);

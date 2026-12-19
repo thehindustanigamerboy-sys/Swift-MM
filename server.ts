@@ -14,6 +14,7 @@ import {
   sendEmailOtp,
   verifyEmailOtp,
 } from './server/otp.ts';
+import { fetchLiveCoinPrices } from './server/prices.ts';
 import { isValidCoinId } from './src/shared/coins.ts';
 import { SWIFTMM_FIREBASE_CONFIG } from './src/shared/firebaseConfig.ts';
 
@@ -67,6 +68,11 @@ app.use((req, res, next) => {
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true });
+});
+
+app.get('/api/prices', async (_req, res) => {
+  const result = await fetchLiveCoinPrices();
+  res.json(result);
 });
 
 // Swift MM 6-digit Gmail SMTP OTP routes (keeps SMTP secrets strictly on server)

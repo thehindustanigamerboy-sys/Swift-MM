@@ -32,6 +32,7 @@ import {
   subscribeTicketMessages,
   updateTicketStatus,
 } from '../lib/store';
+import { useLiveCoinPrices } from '../lib/prices';
 import {
   COIN_LIST,
   SUPPORTED_COINS,
@@ -66,6 +67,7 @@ export function AdminConsolePage({
   onBackHome,
   onGoDashboard,
 }: AdminConsolePageProps) {
+  useLiveCoinPrices();
   const [tab, setTab] = useState<AdminTab>('overview');
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [deals, setDeals] = useState<Deal[]>([]);

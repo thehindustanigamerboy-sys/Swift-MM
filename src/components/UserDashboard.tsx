@@ -50,6 +50,10 @@ import {
   verifyAndCreditWalletDeposit,
 } from '../lib/store';
 import {
+  ensureLiveCoinPrices,
+  useLiveCoinPrices,
+} from '../lib/prices';
+import {
   COIN_LIST,
   COIN_USD_PRICES,
   formatDealAmountDisplay,
@@ -224,6 +228,7 @@ export function UserDashboard({
   onBackHome,
   onGoAdmin,
 }: UserDashboardProps) {
+  const livePrices = useLiveCoinPrices();
   const [tab, setTab] = useState<DashboardTab>('dashboard');
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [profileModalTab, setProfileModalTab] = useState<'profile' | 'settings'>(
@@ -667,7 +672,8 @@ export function UserDashboard({
       return;
     }
 
-    const usdPrice = COIN_USD_PRICES[dealCoin] || 1;
+    const freshPrices = await ensureLiveCoinPrices();
+    const usdPrice = freshPrices[dealCoin] || COIN_USD_PRICES[dealCoin] || 1;
     const convertedCoinAmount = Number((parsedUsd / usdPrice).toFixed(8));
     if (!Number.isFinite(convertedCoinAmount) || convertedCoinAmount <= 0) {
       setDealError('Amount is too small to convert to crypto.');
@@ -2003,18 +2009,21 @@ export function UserDashboard({
                           <label className="block text-[11px] text-[#8C8C8C]">
                             Amount ($ USD)
                           </label>
-                          {Number(dealAmount) > 0 && (
-                            <span className="text-[11px] font-mono text-[#7CEB7E] tabular-nums">
-                              ≈{' '}
-                              {Number(
-                                (
-                                  Number(dealAmount) /
-                                  (COIN_USD_PRICES[dealCoin] || 1)
-                                ).toFixed(8)
-                              )}{' '}
-                              {SUPPORTED_COINS[dealCoin].symbol}
-                            </span>
-                          )}
+                          <span className="text-[11px] font-mono text-[#7CEB7E] tabular-nums">
+                            {Number(dealAmount) > 0
+                              ? `≈ ${Number(
+                                  (
+                                    Number(dealAmount) /
+                                    (livePrices[dealCoin] || 1)
+                                  ).toFixed(8)
+                                )} ${SUPPORTED_COINS[dealCoin].symbol}`
+                              : `1 ${SUPPORTED_COINS[dealCoin].symbol} ≈ $${(
+                                  livePrices[dealCoin] || 1
+                                ).toLocaleString('en-US', {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 2,
+                                })}`}
+                          </span>
                         </div>
                         <div className="relative">
                           <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-mono text-[#8C8C8C] pointer-events-none">

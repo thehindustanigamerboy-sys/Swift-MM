@@ -42,6 +42,7 @@ import {
   updateDealDetails,
   verifyDealOnChainDeposit,
 } from '../lib/store';
+import { useLiveCoinPrices } from '../lib/prices';
 import {
   calculateDealFeeBreakdown,
   COIN_QR_IMAGES,
@@ -82,6 +83,7 @@ export function DealRoom({
   onBack,
   onDealUpdated,
 }: DealRoomProps) {
+  useLiveCoinPrices();
   const [deal, setDeal] = useState<Deal | null>(null);
   const [messages, setMessages] = useState<DealMessage[]>([]);
   const [localBalances, setLocalBalances] = useState<WalletBalances>(
@@ -96,9 +98,6 @@ export function DealRoom({
   const [wizardChatOpen, setWizardChatOpen] = useState(false);
 
   const [scanningTxs, setScanningTxs] = useState(false);
-  const [scannedTxs, setScannedTxs] = useState<
-    Array<{ txHash: string; confirmed: boolean; amount: number | null }>
-  >([]);
   const [payoutAddrInput, setPayoutAddrInput] = useState('');
   const [submittingAddress, setSubmittingAddress] = useState(false);
 
@@ -375,8 +374,6 @@ export function DealRoom({
       const unclaimedTxs = checked
         .filter((tx) => !tx.claimed)
         .map(({ claimed: _claimed, ...rest }) => rest);
-
-      setScannedTxs(unclaimedTxs);
 
       if (unclaimedTxs.length === 0) {
         setError(
@@ -2160,30 +2157,7 @@ export function DealRoom({
                   <RefreshCw className={`w-3.5 h-3.5 ${scanningTxs ? 'animate-spin' : ''}`} />
                   {scanningTxs ? 'Checking Blockchain...' : 'Check Blockchain for Deposit'}
                 </button>
-
-                  {scannedTxs.length > 0 && (
-                    <div className="pt-2 border-t border-[#1E1E1E] space-y-1.5 max-h-36 overflow-y-auto">
-                      <div className="text-[11px] text-[#737373]">
-                        Recent unclaimed incoming transactions
-                      </div>
-                      {scannedTxs.map((tx) => (
-                        <div
-                          key={tx.txHash}
-                          className="w-full px-2.5 py-1.5 rounded bg-[#080808] border border-[#1E1E1E] text-[11px] font-mono text-[#A3A3A3] flex items-center justify-between gap-2"
-                        >
-                          <span className="truncate">{tx.txHash}</span>
-                          <span className="text-[#7CEB7E] shrink-0">
-                            {tx.amount !== null
-                              ? `${tx.amount} ${coinInfo.symbol}${tx.confirmed ? '' : ' (Pending)'}`
-                              : tx.confirmed
-                                ? 'Confirmed'
-                                : 'Pending'}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+              </div>
             </div>
           )}
 
