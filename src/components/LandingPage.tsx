@@ -111,7 +111,7 @@ function SpectrumFloor({ opacity = 1 }: { opacity?: number }) {
       className="pointer-events-none absolute inset-x-0 bottom-0 h-56 overflow-hidden"
       style={{ opacity }}
     >
-      <div className="absolute -bottom-16 left-1/2 -translate-x-1/2 w-[960px] h-[280px] rounded-full bg-white/[0.03] blur-[130px]" />
+      <div className="absolute -bottom-16 left-1/2 -translate-x-1/2 w-full max-w-[1600px] h-[280px] rounded-full bg-white/[0.03] blur-[130px]" />
       <div className="absolute inset-0 flex items-end">
         {SPECTRUM_HEIGHTS.map((heightPct, idx) => (
           <div
@@ -133,7 +133,9 @@ function SpectrumFloor({ opacity = 1 }: { opacity?: number }) {
 
 const PREVIEW_BANNER_COLS = [26, 44, 66, 34, 74, 52, 32, 60, 82, 42, 64, 34];
 
-function SwiftDashboardMockup() {
+function SwiftDashboardMockup({ idPrefix = 'hero' }: { idPrefix?: string }) {
+  const greenGradId = `${idPrefix}MockGreenFill`;
+  const redGradId = `${idPrefix}MockRedFill`;
   const greenLine =
     'M 24 130 C 80 130, 110 96, 170 96 C 230 96, 260 72, 320 72 C 380 72, 420 46, 480 46 C 540 46, 580 24, 650 24 C 690 24, 720 34, 760 56';
   const greenArea = `${greenLine} L 760 142 L 24 142 Z`;
@@ -142,7 +144,7 @@ function SwiftDashboardMockup() {
   const redArea = `${redLine} L 760 142 L 24 142 Z`;
 
   return (
-    <div className="rounded-l-2xl border-l border-t border-b border-[#1E1E1E] bg-[#0A0A0A] shadow-[0_32px_100px_rgba(0,0,0,0.85)] overflow-hidden w-full">
+    <div className="rounded-2xl border border-[#1E1E1E] bg-[#0A0A0A] shadow-[0_32px_100px_rgba(0,0,0,0.85)] overflow-hidden w-full">
       {/* Top Preview Nav */}
       <div className="px-5 py-3 border-b border-[#1A1A1A] bg-[#080808] flex items-center justify-between gap-3">
         <div className="flex items-center gap-5">
@@ -254,13 +256,13 @@ function SwiftDashboardMockup() {
           </div>
         </div>
 
-        <svg viewBox="0 0 760 155" className="w-full h-36">
+        <svg viewBox="0 0 760 155" className="w-full h-auto max-h-[280px]">
           <defs>
-            <linearGradient id="mockGreenFill" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={greenGradId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#7CEB7E" stopOpacity="0.32" />
               <stop offset="100%" stopColor="#7CEB7E" stopOpacity="0.01" />
             </linearGradient>
-            <linearGradient id="mockRedFill" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={redGradId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#EF4444" stopOpacity="0.22" />
               <stop offset="100%" stopColor="#EF4444" stopOpacity="0.01" />
             </linearGradient>
@@ -286,9 +288,9 @@ function SwiftDashboardMockup() {
               </text>
             </g>
           ))}
-          <path d={greenArea} fill="url(#mockGreenFill)" />
+          <path d={greenArea} fill={`url(#${greenGradId})`} />
           <path d={greenLine} fill="none" stroke="#7CEB7E" strokeWidth="1.8" />
-          <path d={redArea} fill="url(#mockRedFill)" />
+          <path d={redArea} fill={`url(#${redGradId})`} />
           <path d={redLine} fill="none" stroke="#EF4444" strokeWidth="1.5" />
 
           {/* Vertical marker and date tooltip like reference image */}
@@ -338,7 +340,7 @@ export function LandingPage({
     <div className="min-h-screen bg-[#050505] text-[#F2F7F4] flex flex-col overflow-x-hidden">
       {/* Top Navbar */}
       <header className="sticky top-0 z-40 border-b border-[#1A1A1A] bg-[#050505]/95 backdrop-blur-md">
-        <div className="w-full pl-6 sm:pl-10 lg:pl-14 xl:pl-20 pr-6 h-16 flex items-center justify-between gap-6">
+        <div className="w-full px-6 sm:px-8 lg:px-12 xl:px-16 h-16 flex items-center justify-between gap-6">
           <div className="flex items-center gap-8 h-full">
             <a
               href="#top"
@@ -427,13 +429,13 @@ export function LandingPage({
 
       <main id="top" className="flex-1">
         {/* ==================== HERO SECTION ==================== */}
-        <section className="relative pt-12 pb-16 lg:pt-16 lg:pb-24 overflow-hidden w-full">
+        <section className="relative pt-12 pb-16 lg:pt-16 lg:pb-24 overflow-hidden w-full border-b border-[#141414]">
           <SpectrumFloor />
 
-          <div className="w-full pl-6 sm:pl-10 lg:pl-14 xl:pl-20 pr-0">
-            <div className="flex flex-col lg:flex-row items-start lg:items-end justify-between gap-10 lg:gap-8 xl:gap-14">
-              {/* Left Copy: stays anchored to the left with maximum clarity */}
-              <div className="w-full lg:w-[460px] xl:w-[520px] shrink-0 space-y-6 pb-2 z-10">
+          <div className="relative z-10 w-full px-6 sm:px-8 lg:px-12 xl:px-16">
+            <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-10 lg:gap-10 xl:gap-14">
+              {/* Left Copy: scales cleanly and stays vertically balanced against the dashboard preview */}
+              <div className="lg:col-span-5 space-y-6 lg:space-y-7">
                 <div className="flex items-center gap-3">
                   <img
                     src="/assets/aistudio/image_3b88337f.png"
@@ -448,15 +450,13 @@ export function LandingPage({
                   </div>
                 </div>
 
-                <h1 className="text-4xl sm:text-5xl lg:text-[54px] xl:text-[60px] font-bold tracking-tight leading-[1.05] text-white">
+                <h1 className="text-4xl sm:text-5xl lg:text-[50px] xl:text-[60px] 2xl:text-[66px] font-bold tracking-tight leading-[1.06] text-white [text-wrap:balance]">
                   Secure Crypto <span className="text-[#A5AEA7]">Deals</span>
                   <br />
-                  with Automated
-                  <br />
-                  Escrow
+                  with Automated Escrow
                 </h1>
 
-                <p className="text-sm text-[#8C968E] leading-relaxed max-w-md">
+                <p className="text-sm sm:text-base text-[#8C968E] leading-relaxed max-w-xl">
                   Automate your deals with step-by-step escrow designed to protect both parties from payment to release.
                 </p>
 
@@ -464,24 +464,21 @@ export function LandingPage({
                   <button
                     type="button"
                     onClick={primaryAction}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-[#7CEB7E] text-[#051208] font-bold text-xs sm:text-sm hover:bg-[#91F393] shadow-[0_0_24px_rgba(124,235,126,0.28)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-md bg-[#7CEB7E] text-[#051208] font-bold text-xs sm:text-sm hover:bg-[#91F393] shadow-[0_0_24px_rgba(124,235,126,0.28)] transition-all whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     Create Deal
                     <ArrowUpRight className="w-4 h-4" />
                   </button>
                   <a
                     href="#how-it-works"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md border border-[#242A24] bg-[#161916]/95 text-[#E5ECE8] font-semibold text-xs sm:text-sm hover:border-[#39423A] hover:text-white transition-colors whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-md border border-[#242A24] bg-[#161916]/95 text-[#E5ECE8] font-semibold text-xs sm:text-sm hover:border-[#39423A] hover:text-white transition-colors whitespace-nowrap shrink-0"
                   >
                     How it works
                     <ArrowUpRight className="w-4 h-4 text-[#8C968E]" />
                   </a>
                 </div>
-              </div>
 
-              {/* Right Column: 4 Metrics + Bleeding Dashboard Mockup */}
-              <div className="w-full lg:flex-1 min-w-0 flex flex-col justify-end overflow-visible">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-8 max-w-[620px] mb-6">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 pt-6 border-t border-[#1A1A1A]">
                   <div>
                     <div className="text-xl sm:text-2xl font-bold text-white tabular-nums tracking-tight">
                       $1.5M+
@@ -513,10 +510,11 @@ export function LandingPage({
                     </div>
                   </div>
                 </div>
+              </div>
 
-                <div className="w-[740px] sm:w-[860px] lg:w-[980px] xl:w-[1100px] 2xl:w-[1240px] shrink-0 max-w-none">
-                  <SwiftDashboardMockup />
-                </div>
+              {/* Right Column: full-width responsive dashboard preview */}
+              <div className="lg:col-span-7 min-w-0 w-full">
+                <SwiftDashboardMockup idPrefix="hero" />
               </div>
             </div>
           </div>
@@ -525,7 +523,7 @@ export function LandingPage({
         {/* ==================== HOW IT WORKS (WITH SLOW FADE-UP SCROLL ANIMATION) ==================== */}
         <ScrollFadeSection>
           <section id="how-it-works" className="py-20">
-            <div className="max-w-[1120px] mx-auto px-6 space-y-12">
+            <div className="w-full px-6 sm:px-8 lg:px-12 xl:px-16 space-y-12">
               <div className="text-center space-y-2">
                 <p className="text-xs font-medium text-[#8C968E]">How it works</p>
                 <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight">
@@ -534,10 +532,10 @@ export function LandingPage({
               </div>
 
               {/* 4 Step Visual Cards */}
-              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 {/* Step 1: Create a deal */}
                 <div className="rounded-xl border border-[#1E1E1E] bg-[#0A0A0A] overflow-hidden flex flex-col">
-                  <div className="h-44 p-4 bg-gradient-to-b from-[#111111] to-[#0A0A0A] border-b border-[#1A1A1A] flex flex-col justify-center gap-2">
+                  <div className="h-48 xl:h-52 p-5 bg-gradient-to-b from-[#111111] to-[#0A0A0A] border-b border-[#1A1A1A] flex flex-col justify-center gap-2">
                     <div className="rounded-md border border-[#222222] bg-[#121212] px-2.5 py-1.5 flex items-center gap-2 text-[10px] text-white">
                       <CoinLogo coin="BTC" size={14} />
                       <span>Bitcoin</span>
@@ -570,7 +568,7 @@ export function LandingPage({
 
                 {/* Step 2: Deposit to Escrow */}
                 <div className="rounded-xl border border-[#1E1E1E] bg-[#0A0A0A] overflow-hidden flex flex-col">
-                  <div className="relative h-44 p-4 bg-gradient-to-b from-[#111111] to-[#0A0A0A] border-b border-[#1A1A1A] flex flex-col items-center justify-center overflow-hidden">
+                  <div className="relative h-48 xl:h-52 p-5 bg-gradient-to-b from-[#111111] to-[#0A0A0A] border-b border-[#1A1A1A] flex flex-col items-center justify-center overflow-hidden">
                     <div className="absolute top-6 w-28 h-28 rounded-full bg-white/[0.04] blur-2xl" />
                     <div className="relative flex flex-col items-center">
                       <div className="mb-[-6px] z-10 rounded-full ring-4 ring-[#0C0C0C]">
@@ -593,7 +591,7 @@ export function LandingPage({
 
                 {/* Step 3: Complete the Trade */}
                 <div className="rounded-xl border border-[#1E1E1E] bg-[#0A0A0A] overflow-hidden flex flex-col">
-                  <div className="relative h-44 p-4 bg-gradient-to-b from-[#111111] to-[#0A0A0A] border-b border-[#1A1A1A] flex items-center justify-center overflow-hidden">
+                  <div className="relative h-48 xl:h-52 p-5 bg-gradient-to-b from-[#111111] to-[#0A0A0A] border-b border-[#1A1A1A] flex items-center justify-center overflow-hidden">
                     <div className="absolute w-28 h-28 rounded-full bg-white/[0.04] blur-2xl" />
                     <div className="relative flex items-center gap-3">
                       <div className="w-9 h-9 rounded-full border border-[#2A2A2A] bg-[#141414] flex items-center justify-center text-xs font-bold text-white">
@@ -617,7 +615,7 @@ export function LandingPage({
 
                 {/* Step 4: Funds Released */}
                 <div className="rounded-xl border border-[#1E1E1E] bg-[#0A0A0A] overflow-hidden flex flex-col">
-                  <div className="relative h-44 p-4 bg-gradient-to-b from-[#111111] to-[#0A0A0A] border-b border-[#1A1A1A] flex items-center justify-center overflow-hidden">
+                  <div className="relative h-48 xl:h-52 p-5 bg-gradient-to-b from-[#111111] to-[#0A0A0A] border-b border-[#1A1A1A] flex items-center justify-center overflow-hidden">
                     <div className="absolute w-32 h-28 rounded-full bg-white/[0.04] blur-2xl" />
                     <div className="relative flex flex-col items-center gap-2">
                       <div className="flex items-center gap-2">
@@ -676,12 +674,12 @@ export function LandingPage({
 
         {/* ==================== FEATURES (WITH SLOW FADE-UP SCROLL ANIMATION) ==================== */}
         <ScrollFadeSection>
-          <section id="features" className="py-20">
-            <div className="max-w-[1120px] mx-auto px-6 space-y-10">
+          <section id="features" className="py-20 border-t border-[#141414]">
+            <div className="w-full px-6 sm:px-8 lg:px-12 xl:px-16 space-y-10">
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div className="space-y-1.5">
                   <p className="text-xs font-medium text-[#8C968E]">Features</p>
-                  <h2 className="text-3xl font-bold text-white tracking-tight">
+                  <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight">
                     Everything you need, covered
                   </h2>
                 </div>
@@ -695,7 +693,7 @@ export function LandingPage({
                 </button>
               </div>
 
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 {[
                   {
                     icon: ShieldCheck,
@@ -751,11 +749,11 @@ export function LandingPage({
 
         {/* ==================== SUPPORTED COINS (WITH SLOW FADE-UP SCROLL ANIMATION) ==================== */}
         <ScrollFadeSection>
-          <section id="coins" className="py-20">
-            <div className="max-w-[920px] mx-auto px-6 text-center space-y-8">
+          <section id="coins" className="py-20 border-t border-[#141414]">
+            <div className="w-full px-6 sm:px-8 lg:px-12 xl:px-16 text-center space-y-8">
               <p className="text-xs font-medium text-[#8C968E]">Supported Coins</p>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-6 justify-items-center">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
                 {COIN_LIST.map((coin) => {
                   const active = selectedCoin === coin.id;
                   const displayName =
@@ -769,13 +767,13 @@ export function LandingPage({
                       key={coin.id}
                       type="button"
                       onClick={() => setSelectedCoin(coin.id)}
-                      className={`flex flex-col items-center gap-2.5 p-3 rounded-xl transition-all cursor-pointer ${
+                      className={`w-full flex flex-col items-center gap-3 py-6 px-4 rounded-xl border transition-all cursor-pointer ${
                         active
-                          ? 'bg-[#141414] ring-1 ring-[#7CEB7E]/40'
-                          : 'hover:bg-[#0E0E0E]'
+                          ? 'bg-[#101310] border-[#7CEB7E]/45'
+                          : 'bg-[#0A0A0A] border-[#1E1E1E] hover:border-[#2E2E2E] hover:bg-[#0E0E0E]'
                       }`}
                     >
-                      <CoinLogo coin={coin.id} size={40} />
+                      <CoinLogo coin={coin.id} size={42} />
                       <span className="text-xs font-medium text-white whitespace-nowrap">
                         {displayName}
                       </span>
@@ -791,12 +789,12 @@ export function LandingPage({
 
         {/* ==================== FAQ (WITH SLOW FADE-UP SCROLL ANIMATION) ==================== */}
         <ScrollFadeSection>
-          <section id="faq" className="py-20 overflow-hidden">
-            <div className="max-w-[1120px] mx-auto px-6 grid lg:grid-cols-12 gap-10 items-center">
-              <div className="lg:col-span-7 space-y-5">
+          <section id="faq" className="py-20 border-t border-[#141414] overflow-hidden">
+            <div className="w-full px-6 sm:px-8 lg:px-12 xl:px-16 grid lg:grid-cols-12 gap-10 xl:gap-14 items-center">
+              <div className="lg:col-span-6 space-y-5">
                 <div className="space-y-1.5">
                   <p className="text-xs font-medium text-[#8C968E]">FAQ</p>
-                  <h2 className="text-3xl font-bold text-white tracking-tight">
+                  <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight">
                     Frequently Asked
                     <br />
                     Questions
@@ -836,10 +834,10 @@ export function LandingPage({
                 </div>
               </div>
 
-              {/* Right tilted floating preview */}
-              <div className="hidden lg:block lg:col-span-5 relative pl-6">
-                <div className="w-[520px] opacity-90">
-                  <SwiftDashboardMockup />
+              {/* Right full-width dashboard preview */}
+              <div className="hidden lg:block lg:col-span-6 min-w-0 w-full">
+                <div className="w-full opacity-95">
+                  <SwiftDashboardMockup idPrefix="faq" />
                 </div>
               </div>
             </div>
@@ -848,9 +846,9 @@ export function LandingPage({
 
         {/* ==================== BOTTOM CONVERSION BANNER ==================== */}
         <ScrollFadeSection>
-          <section className="relative py-24 overflow-hidden">
+          <section className="relative py-24 border-t border-[#141414] overflow-hidden">
             <SpectrumFloor />
-            <div className="relative z-10 max-w-[680px] mx-auto px-6 text-center space-y-5">
+            <div className="relative z-10 max-w-[720px] mx-auto px-6 text-center space-y-5">
               <h2 className="text-3xl sm:text-4xl font-bold text-white tracking-tight">
                 Ready to deal securely?
               </h2>
@@ -882,7 +880,7 @@ export function LandingPage({
 
       {/* ==================== FOOTER ==================== */}
       <footer className="border-t border-[#1A1A1A] bg-[#050505] py-8">
-        <div className="w-full pl-6 sm:pl-10 lg:pl-14 xl:pl-20 pr-6 flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="w-full px-6 sm:px-8 lg:px-12 xl:px-16 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="space-y-1 text-center md:text-left">
             <div className="flex items-center justify-center md:justify-start gap-2 text-sm font-bold text-white">
               <SwiftLogoMark size={18} />
