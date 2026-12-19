@@ -100,6 +100,8 @@ export function DealRoom({
   const [scanningTxs, setScanningTxs] = useState(false);
   const [payoutAddrInput, setPayoutAddrInput] = useState('');
   const [submittingAddress, setSubmittingAddress] = useState(false);
+  const [payoutErr, setPayoutErr] = useState<string | null>(null);
+  const [submittedPayoutAddr, setSubmittedPayoutAddr] = useState<string | null>(null);
 
   const [roleUpdating, setRoleUpdating] = useState(false);
   const [wizardStage, setWizardStage] = useState<WizardStage | null>(null);
@@ -148,6 +150,9 @@ export function DealRoom({
   useEffect(() => {
     setLoading(true);
     setError(null);
+    setPayoutErr(null);
+    setSubmittedPayoutAddr(null);
+    setPayoutAddrInput('');
     setActionMsg(null);
     setWizardStage(null);
     setWizardChatOpen(false);
@@ -2069,70 +2074,108 @@ export function DealRoom({
       {/* Escrow Controls & Live Deal Room Chat */}
       <div className="grid lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-5 space-y-4">
-          {/* Released Payout Receiving Address Box */}
-          {deal.status === 'released' && (
-            <div className="rounded-xl border border-[#7CEB7E]/40 bg-[#0A0A0A] p-5 space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold text-white inline-flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-[#7CEB7E]" />
-                  Receiving Payout Address
-                </h3>
-                <span className="text-[11px] font-mono text-[#7CEB7E] tabular-nums">
-                  {formatDealAmountDisplay(feeBreakdown.sellerReceives, deal.coin)}
-                </span>
-              </div>
-              <p className="text-xs text-[#8C8C8C] leading-relaxed">
-                Escrow funds have been successfully released. Enter your external receiving wallet address on {coinInfo.network} to receive your payout.
-              </p>
+          {/* Released Payout Receiving Address / Withdraw Box */}
+          {deal.status === 'released' && (() => {
+            const savedPayoutAddress = deal.receiverPayoutAddress || submittedPayoutAddr;
+            const handleSubmitPayoutAddress = async (e?: FormEvent) => {
+              if (e) e.preventDefault();
+              if (submittingAddress) return;
+              setPayoutErr(null);
+              const trimmed = payoutAddrInput.trim();
+              if (!trimmed) {
+                setPayoutErr(`Please paste your ${coinInfo.symbol} (${coinInfo.network}) wallet address.`);
+                return;
+              }
+              setSubmittingAddress(true);
+              setError(null);
+              try {
+                const res = await submitReceiverPayoutAddress(deal, trimmed, currentUser);
+                setSubmittedPayoutAddr(res.address);
+                setPayoutAddrInput('');
+                setActionMsg('Withdraw sent! May take 10–15 mins to arrive.');
+                onDealUpdated?.();
+              } catch (err) {
+                const msg = err instanceof Error ? err.message : 'Could not submit withdrawal request.';
+                setPayoutErr(msg);
+                setError(msg);
+              } finally {
+                setSubmittingAddress(false);
+              }
+            };
 
-              {deal.receiverPayoutAddress ? (
-                <div className="rounded-lg bg-[#080808] border border-[#1E1E1E] p-3 space-y-1">
-                  <div className="text-[10px] text-[#8C8C8C]">Submitted Receiving Address</div>
-                  <div className="font-mono text-xs text-[#7CEB7E] break-all">{deal.receiverPayoutAddress}</div>
+            return (
+              <div className="rounded-xl border border-[#7CEB7E]/40 bg-[#0A0A0A] p-5 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-white inline-flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-[#7CEB7E]" />
+                    Withdraw Released Funds
+                  </h3>
+                  <span className="text-[11px] font-mono text-[#7CEB7E] tabular-nums">
+                    {formatDealAmountDisplay(feeBreakdown.sellerReceives, deal.coin)}
+                  </span>
                 </div>
-              ) : (
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (!payoutAddrInput.trim()) return;
-                    setSubmittingAddress(true);
-                    setError(null);
-                    try {
-                      await submitReceiverPayoutAddress(deal, payoutAddrInput, currentUser);
-                      setActionMsg('Receiving wallet address saved successfully!');
-                      onDealUpdated?.();
-                    } catch (err) {
-                      setError(err instanceof Error ? err.message : 'Could not save payout address.');
-                    } finally {
-                      setSubmittingAddress(false);
-                    }
-                  }}
-                  className="space-y-3"
-                >
-                  <div>
-                    <label className="block text-[11px] text-[#8C8C8C] mb-1.5">
-                      Your {coinInfo.symbol} ({coinInfo.network}) Address
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={payoutAddrInput}
-                      onChange={(e) => setPayoutAddrInput(e.target.value)}
-                      placeholder={`Enter external ${coinInfo.symbol} address...`}
-                      className="w-full rounded-lg bg-[#080808] border border-[#242424] px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#7CEB7E]"
-                    />
+
+                {savedPayoutAddress ? (
+                  <div className="space-y-3">
+                    <div className="rounded-lg border border-[#7CEB7E]/45 bg-[#7CEB7E]/10 px-3.5 py-3 flex items-start gap-2.5">
+                      <CheckCircle2 className="w-4 h-4 text-[#7CEB7E] shrink-0 mt-0.5" />
+                      <div className="space-y-0.5">
+                        <div className="text-xs font-semibold text-[#9BF39A]">
+                          Withdraw sent — may take 10–15 mins to arrive.
+                        </div>
+                        <div className="text-[11px] text-[#A3A3A3]">
+                          Your withdrawal request has been sent to the payout queue for processing.
+                        </div>
+                      </div>
+                    </div>
+                    <div className="rounded-lg bg-[#080808] border border-[#1E1E1E] p-3 space-y-1">
+                      <div className="text-[10px] text-[#8C8C8C]">Destination Wallet Address ({coinInfo.network})</div>
+                      <div className="font-mono text-xs text-[#7CEB7E] break-all">{savedPayoutAddress}</div>
+                    </div>
                   </div>
-                  <button
-                    type="submit"
-                    disabled={submittingAddress}
-                    className="w-full py-2.5 rounded-lg bg-[#7CEB7E] text-[#051208] font-bold text-xs hover:bg-[#91F393] disabled:opacity-50 cursor-pointer"
-                  >
-                    {submittingAddress ? 'Saving Address...' : 'Submit Receiving Address'}
-                  </button>
-                </form>
-              )}
-            </div>
-          )}
+                ) : isSeller || isAdmin ? (
+                  <>
+                    <p className="text-xs text-[#8C8C8C] leading-relaxed">
+                      Escrow funds have been released. Paste your external receiving wallet address on {coinInfo.network} to withdraw your payout.
+                    </p>
+                    <form onSubmit={handleSubmitPayoutAddress} noValidate className="space-y-3">
+                      <div>
+                        <label className="block text-[11px] text-[#8C8C8C] mb-1.5">
+                          Your {coinInfo.symbol} ({coinInfo.network}) Address
+                        </label>
+                        <input
+                          type="text"
+                          value={payoutAddrInput}
+                          onChange={(e) => {
+                            setPayoutAddrInput(e.target.value);
+                            if (payoutErr) setPayoutErr(null);
+                          }}
+                          placeholder={`Paste external ${coinInfo.symbol} address...`}
+                          className="w-full rounded-lg bg-[#080808] border border-[#242424] px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-[#7CEB7E]"
+                        />
+                      </div>
+                      {payoutErr && (
+                        <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-[11px] text-red-200">
+                          {payoutErr}
+                        </div>
+                      )}
+                      <button
+                        type="submit"
+                        disabled={submittingAddress}
+                        className="w-full py-2.5 rounded-lg bg-[#7CEB7E] text-[#051208] font-bold text-xs hover:bg-[#91F393] disabled:opacity-50 cursor-pointer"
+                      >
+                        {submittingAddress ? 'Sending Withdraw Request...' : 'Withdraw Funds'}
+                      </button>
+                    </form>
+                  </>
+                ) : (
+                  <p className="text-xs text-[#8C8C8C] leading-relaxed">
+                    Escrow funds have been released. Waiting for @{deal.sellerUsername || 'seller'} to submit their payout wallet address on {coinInfo.network}.
+                  </p>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Escrow Funding Box */}
           {deal.status === 'awaiting_deposit' && (

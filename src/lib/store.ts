@@ -202,19 +202,25 @@ function mapDealDoc(data: Record<string, unknown>, docId?: string): Deal {
     updatedAt: tsToStr(data.updatedAt),
     fundedAt: data.fundedAt ? tsToStr(data.fundedAt) : null,
     completedAt: data.completedAt ? tsToStr(data.completedAt) : null,
+    receiverPayoutAddress:
+      typeof data.receiverPayoutAddress === 'string' && data.receiverPayoutAddress.trim()
+        ? data.receiverPayoutAddress.trim()
+        : null,
   };
 }
 
-function mapPayoutDoc(data: Record<string, unknown>): PayoutRequest {
+function mapPayoutDoc(data: Record<string, unknown>, docId?: string): PayoutRequest {
   return {
-    id: String(data.id || ''),
+    id: String(data.id || docId || ''),
     requestCode: String(data.requestCode || ''),
+    dealCode: typeof data.dealCode === 'string' ? data.dealCode : null,
     userId: String(data.userId || ''),
     username: String(data.username || ''),
     coin: (isValidCoinId(String(data.coin)) ? data.coin : 'USDT_BEP20') as CoinId,
     amount: Number(data.amount || 0),
     destinationAddress: String(data.destinationAddress || ''),
     status: (data.status || 'pending') as PayoutRequest['status'],
+    walletDebited: data.walletDebited !== false,
     adminNote: typeof data.adminNote === 'string' ? data.adminNote : null,
     createdAt: tsToStr(data.createdAt),
     processedAt: data.processedAt ? tsToStr(data.processedAt) : null,
@@ -1600,18 +1606,157 @@ export async function releaseDealFunds(deal: Deal, actor: PublicUser): Promise<v
   });
 }
 
-export async function submitReceiverPayoutAddress(deal: Deal, address: string, _actor: PublicUser): Promise<void> {
+export async function submitReceiverPayoutAddress(
+  deal: Deal,
+  address: string,
+  actor: PublicUser
+): Promise<{ requestCode: string; address: string }> {
   const clean = address.trim();
-  if (clean.length < 3) throw new Error('Please enter a valid wallet address.');
+  if (!clean) {
+    throw new Error('Please paste your receiving wallet address.');
+  }
+  const addrErr = validateDestinationAddress(deal.coin, clean);
+  if (addrErr) {
+    throw new Error(addrErr);
+  }
+
+  const dealDocId = deal.id || deal.dealCode;
+  const payoutId = makeId('pay');
+  const requestCode = makeCode('PAY');
+
+  let sellerUid = deal.sellerId || actor.id;
+  let releaseAmount = deal.feePayer
+    ? calculateDealFeeBreakdown(deal.amount, deal.feePayer).sellerReceives
+    : (deal.confirmedAmount ?? deal.amount);
+
   try {
-    await updateDoc(doc(db, 'deals', deal.dealCode), {
-      receiverPayoutAddress: clean,
-      updatedAt: serverTimestamp(),
+    await runTransaction(db, async (tx) => {
+      const dRef = doc(db, 'deals', dealDocId);
+      const dSnap = await tx.get(dRef);
+      if (!dSnap.exists()) {
+        throw new Error('Deal not found.');
+      }
+      const d = dSnap.data() as Record<string, unknown>;
+      if (String(d.status) !== 'released') {
+        throw new Error('Escrow funds must be released before requesting a withdrawal.');
+      }
+      const assignedSellerUid = typeof d.sellerUid === 'string' && d.sellerUid ? d.sellerUid : null;
+      if (actor.role !== 'admin' && assignedSellerUid && assignedSellerUid !== actor.id) {
+        throw new Error('Only the Receiver (seller) or an Admin can submit the payout address.');
+      }
+      if (typeof d.receiverPayoutAddress === 'string' && d.receiverPayoutAddress.trim()) {
+        throw new Error('A withdrawal request has already been submitted for this deal.');
+      }
+
+      sellerUid = assignedSellerUid || deal.sellerId || actor.id;
+      const sellerUsername =
+        (typeof d.sellerUsername === 'string' && d.sellerUsername) ||
+        deal.sellerUsername ||
+        actor.username;
+      const rawCoin = String(d.coin || deal.coin);
+      const dealCoin: CoinId = isValidCoinId(rawCoin) ? rawCoin : deal.coin;
+      const dealAmount = Number(d.amount || deal.amount || 0);
+      const rawFeePayer = d.feePayer;
+      const parsedFee: DealFeePayer | null =
+        rawFeePayer === 'sender' || rawFeePayer === 'receiver' || rawFeePayer === 'split'
+          ? rawFeePayer
+          : deal.feePayer;
+      releaseAmount = Number(
+        (parsedFee
+          ? calculateDealFeeBreakdown(dealAmount, parsedFee).sellerReceives
+          : typeof d.confirmedAmount === 'number'
+            ? d.confirmedAmount
+            : dealAmount
+        ).toFixed(8)
+      );
+
+      const wRef = doc(db, 'wallets', sellerUid);
+      const wSnap = await tx.get(wRef);
+      const curBalances = wSnap.exists()
+        ? { ...emptyBalances(), ...(wSnap.data().balances as WalletBalances) }
+        : emptyBalances();
+      const avail = Number(curBalances[dealCoin] || 0);
+      const canDebitWallet = wSnap.exists() && avail + 1e-12 >= releaseAmount;
+
+      if (canDebitWallet) {
+        const nextBalances: WalletBalances = {
+          ...curBalances,
+          [dealCoin]: Math.max(0, Number((avail - releaseAmount).toFixed(8))),
+        };
+        tx.update(wRef, {
+          balances: nextBalances,
+          lastTxKind: 'payout_debit',
+          lastTxRef: payoutId,
+          updatedAt: serverTimestamp(),
+        });
+        const txId = makeId('wtx');
+        tx.set(doc(db, 'walletTransactions', txId), {
+          id: txId,
+          uid: sellerUid,
+          coin: dealCoin,
+          type: 'payout_debit',
+          amount: -releaseAmount,
+          txHash: null,
+          referenceCode: requestCode,
+          note: `Deal ${deal.dealCode} withdrawal ${requestCode} to ${clean}`,
+          createdAt: serverTimestamp(),
+        });
+      }
+
+      tx.set(doc(db, 'payoutRequests', payoutId), {
+        id: payoutId,
+        requestCode,
+        dealCode: deal.dealCode,
+        userId: sellerUid,
+        username: sellerUsername,
+        coin: dealCoin,
+        amount: releaseAmount,
+        destinationAddress: clean,
+        status: 'pending',
+        walletDebited: canDebitWallet,
+        adminNote: null,
+        createdAt: serverTimestamp(),
+        processedAt: null,
+      });
+
+      tx.update(dRef, {
+        receiverPayoutAddress: clean,
+        updatedAt: serverTimestamp(),
+      });
     });
   } catch (err) {
-    if (isPermissionErr(err)) handleFirestoreError(err, OperationType.WRITE, `deals/${deal.dealCode}`);
+    if (isPermissionErr(err)) handleFirestoreError(err, OperationType.WRITE, `deals/${dealDocId}`);
     throw err;
   }
+
+  try {
+    const msgId = makeId('msg');
+    await setDoc(doc(db, 'deals', dealDocId, 'messages', msgId), {
+      id: msgId,
+      dealCode: deal.dealCode,
+      senderUid: actor.id,
+      senderUsername: actor.username,
+      senderRole: actor.role,
+      senderAvatar: null,
+      body: `Withdraw sent (${requestCode}) — may take 10–15 mins to arrive.`,
+      isSystem: true,
+      createdAt: serverTimestamp(),
+    });
+  } catch {
+    // Non-fatal if system chat notice fails
+  }
+
+  await createNotification({
+    userId: sellerUid,
+    type: 'payout_update',
+    title: 'Withdraw Sent',
+    body: `Withdrawal ${requestCode} (${formatDealAmountDisplay(releaseAmount, deal.coin)}) for deal ${deal.dealCode} was sent to the payout queue. May take 10–15 mins to arrive.`,
+    dealId: deal.dealCode,
+    dealCode: deal.dealCode,
+    actorUsername: null,
+  });
+
+  return { requestCode, address: clean };
 }
 
 export async function raiseDealDispute(deal: Deal, reason: string, actor: PublicUser): Promise<void> {
@@ -2098,6 +2243,21 @@ export async function markAllNotificationsRead(notifs: AppNotification[]): Promi
 
 // ==================== ADMIN CONSOLE OPERATIONS ====================
 
+export function subscribeAllPayouts(onPayouts: (payouts: PayoutRequest[]) => void): Unsubscribe {
+  const q = query(collection(db, 'payoutRequests'), limit(200));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const payouts = snap.docs.map((d) => mapPayoutDoc(d.data() as Record<string, unknown>, d.id));
+      payouts.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      onPayouts(payouts);
+    },
+    (err) => {
+      if (isPermissionErr(err)) handleFirestoreError(err, OperationType.LIST, 'payoutRequests');
+    }
+  );
+}
+
 export async function fetchAdminOverview(): Promise<{
   stats: AdminStats;
   deals: Deal[];
@@ -2148,7 +2308,7 @@ export async function fetchAdminOverview(): Promise<{
     const deals = dealsSnap.docs.map((d) => mapDealDoc(d.data() as Record<string, unknown>, d.id));
     deals.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
-    const payouts = payoutsSnap.docs.map((d) => mapPayoutDoc(d.data() as Record<string, unknown>));
+    const payouts = payoutsSnap.docs.map((d) => mapPayoutDoc(d.data() as Record<string, unknown>, d.id));
     payouts.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
     const tickets: Ticket[] = ticketsSnap.docs.map((docSnap) => {
@@ -2726,7 +2886,8 @@ export async function adminProcessPayout(
         throw new Error('Payout request has already been processed.');
       }
 
-      if (action === 'reject') {
+      const pData = pSnap.data() as Record<string, unknown>;
+      if (action === 'reject' && pData.walletDebited !== false) {
         const wRef = doc(db, 'wallets', payout.userId);
         const wSnap = await tx.get(wRef);
         const curB = wSnap.exists()

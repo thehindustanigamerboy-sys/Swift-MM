@@ -29,6 +29,7 @@ import {
   fetchAdminOverview,
   isMainAdminUser,
   replyToTicket,
+  subscribeAllPayouts,
   subscribeTicketMessages,
   updateTicketStatus,
 } from '../lib/store';
@@ -136,6 +137,7 @@ export function AdminConsolePage({
 
   useEffect(() => {
     loadOverview().catch(() => {});
+    return subscribeAllPayouts(setPayouts);
   }, []);
 
   useEffect(() => {
@@ -425,7 +427,7 @@ export function AdminConsolePage({
       id: 'payouts',
       label: 'Payout Box',
       icon: Wallet,
-      count: stats?.pendingPayouts || undefined,
+      count: payouts.filter((p) => p.status === 'pending').length || undefined,
     },
     {
       id: 'tickets',
@@ -595,7 +597,7 @@ export function AdminConsolePage({
                 <div className="rounded-2xl border border-[#76E875]/35 bg-[#0A0A0A] p-4">
                   <div className="text-xs text-[#76E875]">Pending Payouts</div>
                   <div className="text-2xl font-bold text-[#9BF39A] tabular-nums mt-1">
-                    {stats.pendingPayouts}
+                    {payouts.filter((p) => p.status === 'pending').length}
                   </div>
                 </div>
                 <div className="rounded-2xl border border-[#1E1E1E] bg-[#0A0A0A] p-4">
@@ -888,13 +890,18 @@ export function AdminConsolePage({
                           <div className="flex items-center gap-3.5">
                             <CoinLogo coin={p.coin} size={34} />
                             <div>
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
                                 <span className="font-mono text-sm font-bold text-white tabular-nums">
                                   {p.amount} {c.symbol}
                                 </span>
                                 <span className="text-xs font-mono text-[#76E875]">
                                   {p.requestCode}
                                 </span>
+                                {p.dealCode && (
+                                  <span className="text-xs font-mono text-[#C5D0C7]">
+                                    · Deal {p.dealCode}
+                                  </span>
+                                )}
                                 <span className="text-xs text-[#8C9B8F]">
                                   by @{p.username}
                                 </span>

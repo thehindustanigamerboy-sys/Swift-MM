@@ -162,12 +162,14 @@ export type PayoutStatus = 'pending' | 'approved' | 'rejected';
 export interface PayoutRequest {
   id: string;
   requestCode: string;
+  dealCode?: string | null;
   userId: string;
   username: string;
   coin: CoinId;
   amount: number;
   destinationAddress: string;
   status: PayoutStatus;
+  walletDebited?: boolean;
   adminNote: string | null;
   createdAt: string;
   processedAt: string | null;
