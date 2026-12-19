@@ -99,10 +99,16 @@ export function isValidOtpPurpose(raw: string): raw is OtpPurpose {
 }
 
 export function isSmtpConfigured(): boolean {
-  return Boolean(
+  const hasResend = Boolean(process.env.RESEND_API_KEY?.trim());
+  const hasBrevo = Boolean(
+    process.env.BREVO_API_KEY?.trim() &&
+      (process.env.SMTP_FROM_EMAIL?.trim() || process.env.SMTP_USER?.trim())
+  );
+  const hasSmtp = Boolean(
     process.env.SMTP_USER?.trim() &&
       process.env.SMTP_APP_PASSWORD?.replace(/\s+/g, '')
   );
+  return hasResend || hasBrevo || hasSmtp;
 }
 
 function escapeHtml(text: string): string {
@@ -151,16 +157,25 @@ export async function sendEmailOtp(
     throw new Error('Please enter a valid email address.');
   }
 
-  const smtpUser = process.env.SMTP_USER?.trim() || '';
+  const resendApiKey = process.env.RESEND_API_KEY?.trim() || '';
+  const brevoApiKey = process.env.BREVO_API_KEY?.trim() || '';
+  const smtpUser =
+    process.env.SMTP_FROM_EMAIL?.trim() || process.env.SMTP_USER?.trim() || '';
+  const smtpLoginUser = process.env.SMTP_USER?.trim() || '';
   const smtpPass = (process.env.SMTP_APP_PASSWORD || '').replace(/\s+/g, '');
   const fromName = (process.env.SMTP_FROM_NAME?.trim() || 'Swift MM').replace(
     /["\r\n]/g,
     ''
   );
+  const supportEmail = smtpUser || 'support@swiftmm.xyz';
 
-  if (!smtpUser || !smtpPass) {
+  const hasHttpMail =
+    Boolean(resendApiKey) || Boolean(brevoApiKey && smtpUser);
+  const hasSmtp = Boolean(smtpLoginUser && smtpPass);
+
+  if (!hasHttpMail && !hasSmtp) {
     const err = new Error(
-      'Gmail OTP delivery is not configured yet. Add SMTP_USER and SMTP_APP_PASSWORD (Gmail App Password) in AI Studio Settings -> Secrets.'
+      'OTP email delivery is not configured yet. Set BREVO_API_KEY / RESEND_API_KEY (recommended on Render) or SMTP_USER & SMTP_APP_PASSWORD.'
     );
     (err as Error & { statusCode?: number }).statusCode = 503;
     throw err;
@@ -249,7 +264,7 @@ export async function sendEmailOtp(
             </p>
 
             <p style="margin:0;font-size:13px;line-height:1.5;color:#9ca3af;">
-              Need help? <a href="mailto:${escapeHtml(smtpUser)}" style="color:#6b7280;text-decoration:underline;">${escapeHtml(smtpUser)}</a>
+              Need help? <a href="mailto:${escapeHtml(supportEmail)}" style="color:#6b7280;text-decoration:underline;">${escapeHtml(supportEmail)}</a>
             </p>
           </td>
         </tr>
@@ -257,67 +272,127 @@ export async function sendEmailOtp(
     </div>
   `;
 
+  const senderEmail =
+    smtpUser || (resendApiKey ? 'onboarding@resend.dev' : '');
+  const textBody = `Hi ${cleanUser},\n\nUse this one-time password (OTP) to ${copy.actionPhrase}. This code expires in 10 minutes.\n\n${spacedCode}\n\n${copy.securityNote}\n\nNeed help? ${supportEmail}`;
   const mailOptions = {
-    from: `"${fromName}" <${smtpUser}>`,
+    from: `"${fromName}" <${senderEmail}>`,
     to: email,
     subject: copy.subject,
-    text: `Hi ${cleanUser},\n\nUse this one-time password (OTP) to ${copy.actionPhrase}. This code expires in 10 minutes.\n\n${spacedCode}\n\n${copy.securityNote}\n\nNeed help? ${smtpUser}`,
+    text: textBody,
     html,
   };
 
-  const customHost = process.env.SMTP_HOST?.trim();
-  const customPortRaw = Number(process.env.SMTP_PORT);
-  const customPort =
-    Number.isFinite(customPortRaw) && customPortRaw > 0 ? customPortRaw : 587;
-
-  const smtpConfigs = customHost
-    ? [
-        {
-          host: customHost,
-          port: customPort,
-          secure: customPort === 465,
-          ...(customPort === 587 ? { requireTLS: true } : {}),
-        },
-      ]
-    : [
-        { host: 'smtp.gmail.com', port: 465, secure: true },
-        { host: 'smtp.gmail.com', port: 587, secure: false, requireTLS: true },
-      ];
-
   let lastSmtpErr: unknown = null;
   let sent = false;
-  for (const cfg of smtpConfigs) {
+
+  if (resendApiKey) {
     try {
-      const transporter = nodemailer.createTransport({
-        ...cfg,
-        connectionTimeout: 8000,
-        greetingTimeout: 8000,
-        socketTimeout: 10000,
-        auth: {
-          user: smtpUser,
-          pass: smtpPass,
+      const resp = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendApiKey}`,
+          'Content-Type': 'application/json',
         },
+        body: JSON.stringify({
+          from: `${fromName} <${senderEmail}>`,
+          to: [email],
+          subject: copy.subject,
+          html,
+          text: textBody,
+        }),
       });
-      await transporter.sendMail(mailOptions);
+      if (!resp.ok) {
+        const detail = await resp.text().catch(() => '');
+        throw new Error(detail || `Resend returned HTTP ${resp.status}`);
+      }
       sent = true;
-      break;
-    } catch (smtpErr) {
-      lastSmtpErr = smtpErr;
-      const errCode = (smtpErr as { code?: string })?.code || '';
-      if (errCode === 'EAUTH') {
+    } catch (apiErr) {
+      lastSmtpErr = apiErr;
+    }
+  } else if (brevoApiKey && senderEmail) {
+    try {
+      const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'api-key': brevoApiKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          sender: { name: fromName, email: senderEmail },
+          to: [{ email }],
+          subject: copy.subject,
+          htmlContent: html,
+          textContent: textBody,
+        }),
+      });
+      if (!resp.ok) {
+        const detail = await resp.text().catch(() => '');
+        throw new Error(detail || `Brevo returned HTTP ${resp.status}`);
+      }
+      sent = true;
+    } catch (apiErr) {
+      lastSmtpErr = apiErr;
+    }
+  }
+
+  if (!sent && hasSmtp) {
+    const customHost = process.env.SMTP_HOST?.trim();
+    const customPortRaw = Number(process.env.SMTP_PORT);
+    const customPort =
+      Number.isFinite(customPortRaw) && customPortRaw > 0 ? customPortRaw : 587;
+
+    const smtpConfigs = customHost
+      ? [
+          {
+            host: customHost,
+            port: customPort,
+            secure: customPort === 465,
+            ...(customPort === 587 ? { requireTLS: true } : {}),
+          },
+        ]
+      : [
+          { host: 'smtp.gmail.com', port: 465, secure: true },
+          { host: 'smtp.gmail.com', port: 587, secure: false, requireTLS: true },
+        ];
+
+    for (const cfg of smtpConfigs) {
+      try {
+        const transporter = nodemailer.createTransport({
+          ...cfg,
+          connectionTimeout: 8000,
+          greetingTimeout: 8000,
+          socketTimeout: 10000,
+          auth: {
+            user: smtpLoginUser,
+            pass: smtpPass,
+          },
+        });
+        await transporter.sendMail(mailOptions);
+        sent = true;
         break;
+      } catch (smtpErr) {
+        lastSmtpErr = smtpErr;
+        const errCode = (smtpErr as { code?: string })?.code || '';
+        if (errCode === 'EAUTH') {
+          break;
+        }
       }
     }
   }
 
   if (!sent) {
+    const customHost = process.env.SMTP_HOST?.trim();
     const errCode = (lastSmtpErr as { code?: string })?.code || '';
-    const friendly =
-      errCode === 'EAUTH'
+    const friendly = hasHttpMail
+      ? lastSmtpErr instanceof Error
+        ? `Email API delivery failed: ${lastSmtpErr.message}`
+        : 'Email API delivery failed. Verify your RESEND_API_KEY or BREVO_API_KEY.'
+      : errCode === 'EAUTH'
         ? customHost
           ? 'SMTP login was rejected. Verify SMTP_USER and SMTP_APP_PASSWORD.'
           : 'Gmail SMTP login was rejected. Verify SMTP_USER and make sure SMTP_APP_PASSWORD is a 16-character Google App Password (not your regular Gmail password).'
-        : `Unable to reach ${customHost || 'Gmail SMTP'} to deliver the verification code. Check your SMTP secrets and try again.`;
+        : `Unable to reach ${customHost || 'Gmail SMTP'} to deliver the verification code. Note: Render Free tier blocks outbound SMTP ports (465/587) — use BREVO_API_KEY or RESEND_API_KEY instead.`;
     const err = new Error(friendly);
     (err as Error & { statusCode?: number }).statusCode = 502;
     throw err;
